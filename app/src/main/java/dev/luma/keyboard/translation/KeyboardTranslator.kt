@@ -10,11 +10,18 @@ import dev.luma.keyboard.settings.KeyboardPreferences
 import dev.luma.keyboard.ui.IosKeyboardView
 import kotlinx.coroutines.*
 
-/** Separate editor and session: source text never touches the application's InputConnection. */
+/**
+ * Gboard-style translation: the source is typed into a private editor (never the app's InputConnection) and the
+ * translation is written live into the app's field as composing text. "Xong"/Return or leaving the panel keeps it.
+ * Online (Cloud Translation, user's key, opt-in) is preferred; ML Kit on-device models are the fallback.
+ */
 class KeyboardTranslator(
     context: Context,private val scope: CoroutineScope,private val keyboard: IosKeyboardView,
-    private val currentField: ()->Long,private val decodePinyin: suspend (String)->List<String>,private val insert: (String)->Boolean,private val closePanel: ()->Unit,
-    private val engine: TranslationEngine=LocalTranslationEngine()
+    private val currentField: ()->Long,private val decodePinyin: suspend (String)->List<String>,
+    private val compose: (String)->Boolean,private val commit: ()->Unit,private val closePanel: ()->Unit,
+    private val engine: TranslationEngine=LocalTranslationEngine(),
+    private val cloud: CloudTranslationEngine=CloudTranslationEngine(context),
+    private val settings: TranslationSettings=TranslationSettings(context)
 ) {
     val view=TranslationPanel(context)
     val draft=TranslationDraft()
@@ -24,8 +31,9 @@ class KeyboardTranslator(
     private val session=InputSession(port)
     private var preferences=KeyboardPreferences()
     private var active=false
-    private var ready=false
     private var downloading=false
+    private var downloaded=emptySet<String>()
+    private var modelsKnown=false
     private var job: Job?=null
     private var modelsJob: Job?=null
     private var raw=""
@@ -33,90 +41,156 @@ class KeyboardTranslator(
     private var conversion=0L
     private var conversionJob: Job?=null
     private var lastShift=0L
+    /** Text this panel currently owns as composing text in the app's field. */
+    var hostText="";private set
     init {
-        view.onClose=closePanel;view.onSource={setPair(it,draft.target)};view.onTarget={setPair(draft.source,it)}
-        view.onSwap={val output=draft.result;setPair(draft.target,draft.source);if(output.isNotBlank()){mutate {view.editor.setText(output);view.editor.setSelection(view.editor.length())};changed()}}
+        view.onClose=closePanel
+        view.onSource={if(it==draft.target)setPair(it,draft.source,remember=true)else setPair(it,draft.target,remember=true)}
+        view.onTarget={if(it==draft.source)setPair(draft.target,it,remember=true)else setPair(draft.source,it,remember=true)}
+        view.onSwap={
+            val source=if(draft.source==TranslationLanguages.AUTO)(detected ?: TranslationLanguages.guess(draft.text)) else draft.source
+            setPair(draft.target,source,remember=true)
+        }
         view.onText={if(active)changed()}
         view.onSelection={if(active){session.selectionChanged();raw="";conversion++;conversionJob?.cancel();keyboard.setCandidates(emptyList());update()}}
-        view.onTranslate={
-            if(!ready && !downloading)view.confirmDownload(::download)else translate(false)
-        }
-        view.onInsert=::insertResult
-        view.onClear={mutate {session.reset(EditorPolicy(1));view.editor.text?.clear()};raw="";conversion++;conversionJob?.cancel();choices=emptyList();keyboard.setCandidates(emptyList());changed();update()}
-        view.onCancel={cancelPending();draft.invalidateResult();view.result("");view.status("Đã hủy chờ. Tác vụ tải của SDK có thể tiếp tục trên máy.",needsModel=!ready,hasText=draft.text.isNotBlank(),notice=true)}
+        view.onTranslate={if(!downloading)view.confirmDownload(::download)}
+        view.onInsert=::done
+        view.onClear={clearSource();changed()}
+        view.onCancel={cancelPending();refreshStatus()}
     }
+    private var detected: String?=null
     fun open(prefs: KeyboardPreferences,field: Long) {
-        preferences=prefs;active=true;draft.open(field,"vi","en")
+        preferences=prefs;active=true;hostText="";detected=null
         info.imeOptions=EditorInfo.IME_FLAG_NO_ENTER_ACTION
         session.reset(EditorPolicy(1));session.autoCap=prefs.autoCap;session.composeWords=true
         session.doubleSpace=prefs.doubleSpace;session.language=prefs.language
         session.refreshCaps()
-        if(!session.language.vietnamese)setPair(prefs.language.tag.substringBefore('-').takeIf {code->TranslationLanguages.all.any {it.code==code}} ?: "en","vi")else setPair("vi","en")
+        val savedSource=settings.source?.takeIf {TranslationLanguages.known(it) || it==TranslationLanguages.AUTO && settings.onlineReady}
+        val savedTarget=settings.target?.takeIf {TranslationLanguages.known(it)}
+        val (source,target)=when {
+            savedSource!=null && savedTarget!=null && savedSource!=savedTarget->savedSource to savedTarget
+            !prefs.language.vietnamese->(prefs.language.tag.substringBefore('-').takeIf {TranslationLanguages.known(it)} ?: "en") to "vi"
+            else->"vi" to "en"
+        }
+        draft.open(field,source,target)
+        setPair(source,target,remember=false)
         view.editor.requestFocus();keyboard.translationMode=true;keyboard.resetTouchState();update()
     }
-    fun updatePreferences(prefs: KeyboardPreferences) {preferences=prefs;update();view.palette(prefs.theme==dev.luma.keyboard.settings.KeyboardTheme.DARK || prefs.theme==dev.luma.keyboard.settings.KeyboardTheme.SYSTEM && view.resources.configuration.uiMode and 0x30==0x20)}
+    fun updatePreferences(prefs: KeyboardPreferences) {preferences=prefs;update();view.palette(prefs.theme==dev.luma.keyboard.settings.KeyboardTheme.DARK || prefs.theme==dev.luma.keyboard.settings.KeyboardTheme.SYSTEM && view.resources.configuration.uiMode and 0x30==0x20,if(keyboard.glass)android.graphics.Color.TRANSPARENT else keyboard.surfaceColor)}
     private fun mutate(action: ()->Unit){view.mutating=true;try{port.batchEdit(action)}finally{view.mutating=false}}
-    private fun setPair(source: String,target: String) {
-        if(TranslationLanguages.all.none {it.code==source} || TranslationLanguages.all.none {it.code==target})return
+    private fun setPair(source: String,target: String,remember: Boolean) {
+        val sourceOk=TranslationLanguages.known(source) || source==TranslationLanguages.AUTO
+        if(!sourceOk || !TranslationLanguages.known(target) || source==target)return
         cancelPending();mutate {session.finish()};raw="";conversion++;conversionJob?.cancel();choices=emptyList();keyboard.setCandidates(emptyList())
-        draft.languages(source,target);view.languages(source,target);view.result("");ready=false
-        InputLanguage.entries.firstOrNull {it.tag.substringBefore('-')==source}?.let {session.language=if(source=="vi" && preferences.language.vietnamese)preferences.language else it}
-        update();checkModels()
+        draft.languages(source,target);view.languages(source,target);detected=null
+        if(remember)settings.remember(source,target)
+        val typing=if(source==TranslationLanguages.AUTO)null else source
+        InputLanguage.entries.firstOrNull {it.tag.substringBefore('-')==typing}?.let {session.language=if(typing=="vi" && preferences.language.vietnamese)preferences.language else it}
+        view.autoDetect=settings.onlineReady;view.recentSources=settings.recent(true);view.recentTargets=settings.recent(false)
+        update();loadModels()
     }
     private fun valid(token: Long)=active && draft.field==currentField() && draft.version==token
-    private fun checkModels() {
-        view.status("Đang kiểm tra gói dịch…",busy=true,hasText=false)
+    private fun online()=settings.onlineReady && cloud.available()
+    private fun offlineSource()=if(draft.source==TranslationLanguages.AUTO)TranslationLanguages.guess(draft.text) else draft.source
+    private fun offlineReady()=offlineSource().let {it==draft.target || it in downloaded && draft.target in downloaded}
+    private fun loadModels() {
+        modelsJob?.cancel()
         modelsJob=scope.launch {
-            try {
-                val found=withTimeout(15000){engine.ready(draft.source,draft.target)}
-                if(!active || draft.field!=currentField())return@launch
-                ready=found
-                view.status(if(found)"Dịch trên máy · bản nháp không được lưu" else "Tải gói một lần để dịch ngoại tuyến",needsModel=!found,hasText=draft.text.isNotBlank())
-                if(found)translate(true)
-            }catch(_: TimeoutCancellationException){if(active)view.status("Kiểm tra gói quá lâu. Chạm Tải để thử lại.",needsModel=true)}catch(e: CancellationException){throw e}catch(_: Exception){if(active)view.status("Chưa kiểm tra được gói dịch. Chạm Tải để thử lại.",needsModel=true)}
+            try {downloaded=withTimeout(15000){engine.downloaded()};modelsKnown=true}
+            catch(e: CancellationException){if(e is TimeoutCancellationException)modelsKnown=true else throw e}
+            catch(_: Exception){modelsKnown=true}
+            if(!active)return@launch
+            view.downloaded=downloaded
+            if(draft.text.isNotBlank())translate(false)else refreshStatus()
         }
     }
-    private fun cancelPending() {job?.cancel();modelsJob?.cancel();job=null;modelsJob=null;downloading=false}
+    private fun refreshStatus(error: String?=null) {
+        if(!active)return
+        val text=draft.text.isNotBlank()
+        when {
+            downloading->view.status("Đang tải gói ngoại tuyến…",busy=true,downloading=true)
+            online()->view.status(error ?: "Google Dịch · trực tuyến",hasText=text,notice=error!=null)
+            !modelsKnown->view.status("")
+            offlineReady()->view.status(error ?: (if(settings.onlineReady)"Mất mạng · dịch trên máy" else "Dịch trên máy · ngoại tuyến"),hasText=text,notice=error!=null)
+            else->view.status(error ?: if(settings.onlineReady)"Mất mạng. Tải gói để dịch ngoại tuyến" else "Tải gói, hoặc bật dịch trực tuyến trong Cài đặt",needsModel=true,notice=error!=null)
+        }
+    }
+    private fun cancelPending() {job?.cancel();job=null;if(downloading){modelsJob?.cancel();modelsJob=null;downloading=false}}
     private fun download(wifiOnly: Boolean) {
         if(!active)return
         cancelPending();downloading=true
-        val source=draft.source;val target=draft.target;val field=draft.field
-        view.status("Đang tải gói · giữ kết nối mạng. Hủy chờ không dừng tải SDK.",busy=true)
+        val source=offlineSource();val target=draft.target;val field=draft.field
+        refreshStatus()
         modelsJob=scope.launch {
             try {
                 withTimeout(600000){engine.download(source,target,wifiOnly)}
-                if(!active || field!=currentField() || draft.source!=source || draft.target!=target)return@launch
-                downloading=false;ready=true;view.status("Đã tải · có thể dịch ngoại tuyến",hasText=draft.text.isNotBlank());translate(true)
-            }catch(_: TimeoutCancellationException){if(active){downloading=false;view.status("Tải quá lâu. Bạn có thể thử lại; SDK có thể còn tiếp tục tải.",needsModel=true)}}catch(e: CancellationException){throw e}catch(_: Exception){if(active){downloading=false;view.status("Tải chưa thành công. Kiểm tra mạng và dung lượng, rồi thử lại.",needsModel=true)}}
+                downloading=false
+                if(!active || field!=currentField())return@launch
+                loadModels()
+            }catch(_: TimeoutCancellationException){if(active){downloading=false;refreshStatus("Tải quá lâu, thử lại sau")}}catch(e: CancellationException){throw e}catch(_: Exception){if(active){downloading=false;refreshStatus("Tải chưa được. Kiểm tra mạng và dung lượng")}}
         }
     }
     private fun changed() {
-        draft.edit(view.editor.text?.toString().orEmpty());view.result("");job?.cancel()
-        if(ready){view.status("",hasText=draft.text.isNotBlank());translate(true)}else if(!downloading)view.status("Tải gói một lần để dịch ngoại tuyến",needsModel=true)
+        draft.edit(view.editor.text?.toString().orEmpty());job?.cancel()
+        if(draft.text.isBlank()){setHost("");view.result("");detected=null;view.detected(null);refreshStatus();return}
+        translate(true)
+    }
+    private fun setHost(text: String) {
+        if(text==hostText || draft.field!=currentField())return
+        if(compose(text))hostText=text
     }
     private fun translate(debounce: Boolean) {
-        job?.cancel();draft.invalidateResult();view.result("")
-        if(!ready || draft.text.isBlank())return
-        val token=draft.version;val field=draft.field;val source=draft.source;val target=draft.target;val text=draft.text
+        job?.cancel()
+        if(draft.text.isBlank())return
+        val token=draft.version;val field=draft.field;val target=draft.target;val text=draft.text
         job=scope.launch {
-            if(debounce)delay(450)
+            if(debounce)delay(280)
             if(!valid(token))return@launch
-            view.status("Đang dịch trên máy…",busy=true)
+            var error: String?=null
+            if(online()) {
+                try {
+                    val result=withTimeout(9000){cloud.translate(settings.apiKey,draft.source,target,text)}
+                    if(valid(token) && draft.accept(token,field,result.text)) {
+                        detected=result.detected;view.detected(result.detected);view.result(result.text);setHost(result.text);refreshStatus()
+                    }
+                    return@launch
+                }catch(e: CloudTranslationException){error=e.describe()}
+                catch(_: TimeoutCancellationException){error="Mạng chậm"}
+                catch(e: CancellationException){throw e}
+                catch(_: Exception){error="Không kết nối được Google Dịch"}
+                if(!valid(token))return@launch
+            }
+            if(!offlineReady()){refreshStatus(error?.let {"$it · chưa có gói ngoại tuyến"});return@launch}
             try {
+                val source=offlineSource()
                 val result=withTimeout(30000){engine.translate(source,target,text)}
-                if(valid(token) && draft.accept(token,field,result)) {view.result(result);view.status("Bản dịch tự động · kiểm tra trước khi chèn")}
-            }catch(_: TimeoutCancellationException){if(valid(token))view.status("Dịch quá lâu. Chạm Dịch để thử lại.",notice=true)}catch(e: CancellationException){throw e}catch(_: Exception){if(valid(token))view.status("Chưa dịch được. Thử lại hoặc chọn cặp ngôn ngữ khác.",notice=true)}
+                if(valid(token) && draft.accept(token,field,result)) {
+                    view.detected(if(draft.source==TranslationLanguages.AUTO)source else null);view.result(result);setHost(result)
+                    refreshStatus(error?.let {"$it · đã dịch trên máy"})
+                }
+            }catch(_: TimeoutCancellationException){if(valid(token))refreshStatus("Dịch quá lâu, gõ tiếp để thử lại")}catch(e: CancellationException){throw e}catch(_: Exception){if(valid(token))refreshStatus("Chưa dịch được cặp ngôn ngữ này")}
         }
     }
-    private fun insertResult() {
-        if(!active || currentField()!=draft.field || draft.result.isBlank())return
-        if(insert(draft.result)){mutate {session.reset(EditorPolicy(1));view.editor.text?.clear()};raw="";choices=emptyList();keyboard.setCandidates(emptyList());changed();update()}
+    private fun clearSource() {
+        mutate {session.reset(EditorPolicy(1));view.editor.text?.clear()};raw="";conversion++;conversionJob?.cancel();choices=emptyList();keyboard.setCandidates(emptyList())
+    }
+    /** Keep the translation in the app's field and start a fresh source. */
+    private fun done() {
+        if(!active || currentField()!=draft.field)return
+        job?.cancel()
+        if(hostText.isNotEmpty()){commit();hostText=""}
+        clearSource();draft.edit("");view.result("");detected=null;view.detected(null);refreshStatus();update()
+    }
+    /** The app finalized/removed our composing text itself (cursor moved, message sent): start over without touching it. */
+    fun hostCommitted() {
+        if(!active || hostText.isEmpty())return
+        hostText="";job?.cancel();clearSource();draft.edit("");view.result("");refreshStatus();update()
     }
     fun handle(key: String) {
         if(!active || draft.field!=currentField())return
         mutate {
             if(key=="CLOSE_TRANSLATION" || key=="TRANSLATE"){closePanel();return@mutate}
-            if(key=="RETURN"){if(draft.result.isNotBlank())insertResult()else view.onTranslate();return@mutate}
+            if(key=="RETURN"){if(hostText.isNotEmpty() || draft.result.isNotEmpty())done()else if(draft.text.isNotBlank())translate(false);return@mutate}
             if(key=="LANG") {session.language=EnabledLanguages.next(session.language,preferences.enabledLanguages);raw="";conversion++;choices=emptyList();keyboard.setCandidates(emptyList());update();return@mutate}
             if(key.startsWith("CANDIDATE:")) {
                 val parts=key.split(':',limit=3);val word=choices.getOrNull(parts.getOrNull(1)?.toIntOrNull() ?: -1) ?: return@mutate
@@ -170,5 +244,8 @@ class KeyboardTranslator(
     }
     private fun update(){if(active)keyboard.updateState(preferences.copy(language=session.language,options=preferences.options.copy(voiceEnabled=false,clipboardEnabled=false)),EditorPolicy(1),session.shifted,session.capsLock)}
     fun relayout(){view.applyOrientation();keyboard.requestLayout()}
-    fun close(){active=false;draft.close();cancelPending();conversion++;conversionJob?.cancel();mutate {session.finish();view.clear()};engine.close()}
+    fun close() {
+        if(active && hostText.isNotEmpty() && draft.field==currentField())commit()
+        hostText="";active=false;draft.close();cancelPending();modelsJob?.cancel();conversion++;conversionJob?.cancel();mutate {session.finish();view.clear()};engine.close()
+    }
 }

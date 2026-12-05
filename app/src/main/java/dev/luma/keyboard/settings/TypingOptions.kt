@@ -32,5 +32,9 @@ data class TypingOptions(
     val clipboardEntities: Boolean=true,
     val clipboardScreenshots: Boolean=false,
     val voiceEnabled: Boolean=true,
-    val smartTouch: Boolean=true
+    val smartTouch: Boolean=true,
+    val trackpadDelay: Int=350,
+    val directTyping: Boolean=true,
+    /** iOS 26 look: rounded keyboard top, uniform rounder keys without shadow, blank space, grey ↵ return. */
+    val ios26Style: Boolean=true
 )
