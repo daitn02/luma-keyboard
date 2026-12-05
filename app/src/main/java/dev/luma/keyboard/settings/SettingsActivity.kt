@@ -122,7 +122,7 @@ class SettingsActivity : ComponentActivity() {
                                     Separator()
                                     Toggle("Xem trước ký tự",prefs.preview) { scope.launch { store.save(prefs.copy(preview=it)) } }
                                     Separator()
-                                    Toggle("Phím tắt “.”",prefs.doubleSpace) { scope.launch { store.save(prefs.copy(doubleSpace=it)) } }
+                                    Toggle("Chạm hai lần dấu cách để thêm dấu chấm",prefs.doubleSpace) { scope.launch { store.save(prefs.copy(doubleSpace=it)) } }
                                     Separator()
                                     Toggle("Vuốt để gõ",prefs.glide) { scope.launch { store.save(prefs.copy(glide=it)) } }
                                 }
@@ -180,7 +180,7 @@ class SettingsActivity : ComponentActivity() {
                             Footnote("Khi bật, Luma lưu tần suất từ và cặp từ trên máy để ưu tiên gợi ý. Không lưu nguyên câu, không gửi dữ liệu học lên mạng. Bỏ qua mật khẩu, chế độ riêng tư, email, địa chỉ web và ô yêu cầu không gợi ý; không học từ dán hoặc giọng nói. Tắt sẽ ngừng học; Xóa từ đã học sẽ xóa dữ liệu này, giữ từ điển bạn tự thêm.")
                             Group("TỰ ĐỘNG SỬA LỖI") {
                                 Toggle("Tự động sửa",o.autoCorrection) { scope.launch { store.save(prefs.copy(options=o.copy(autoCorrection=it))) } };Separator()
-                                Toggle("Tự động viết hoa đầu câu",prefs.autoCap) { scope.launch { store.save(prefs.copy(autoCap=it)) } }
+                                Toggle("Dấu câu thông minh",o.smartPunctuation) { scope.launch { store.save(prefs.copy(options=o.copy(smartPunctuation=it))) } }
                             }
                             Group("CHÍNH TẢ VÀ NGỮ PHÁP") {
                                 SettingsLink("Trình kiểm tra chính tả mặc định","") { runCatching { startActivity(Intent("android.settings.SPELL_CHECKER_SETTINGS")) }.onFailure { android.widget.Toast.makeText(this@SettingsActivity,"Mở Cài đặt hệ thống → Ngôn ngữ → Kiểm tra chính tả để chọn Luma",android.widget.Toast.LENGTH_LONG).show() } };Separator()
@@ -212,8 +212,8 @@ class SettingsActivity : ComponentActivity() {
                                 Separator()
                                 Toggle("Rung khi gõ",prefs.haptics) { scope.launch { store.save(prefs.copy(haptics=it)) } }
                             }
-                            if(prefs.haptics) Group("") { Stepper("Cường độ rung",prefs.hapticStrength,5,100,5,"${prefs.hapticStrength}%") { scope.launch { store.save(prefs.copy(hapticStrength=it)) } } }
-                            if(prefs.sound) Group("") { Stepper("Âm lượng",prefs.options.soundVolume,0,100,5,"${prefs.options.soundVolume}%") { scope.launch { store.save(prefs.copy(options=prefs.options.copy(soundVolume=it))) } } }
+                            if(prefs.haptics) Group("") { Stepper("Cường độ rung",prefs.hapticStrength,5,100,5,"${prefs.hapticStrength}%") { sampleVibration(it);scope.launch { store.save(prefs.copy(hapticStrength=it)) } } }
+                            if(prefs.sound) Group("") { Stepper("Âm lượng",prefs.options.soundVolume,0,100,5,"${prefs.options.soundVolume}%") { sampleClick(it);scope.launch { store.save(prefs.copy(options=prefs.options.copy(soundVolume=it))) } } }
                             Footnote("Cường độ rung phụ thuộc phần cứng và cài đặt rung của điện thoại.")
                         } else if(screen==5) {
                             Footnote("Học thói quen mặc định tắt. Khi bạn bật trong Chỉnh sửa và đề xuất, Luma lưu tần suất từ/cặp từ cục bộ, không lưu nguyên câu hoặc gửi model lên mạng; có công tắc dừng và nút Xóa từ đã học. Không học từ ô nhạy cảm, dữ liệu dán hay giọng nói.")
@@ -246,6 +246,12 @@ class SettingsActivity : ComponentActivity() {
             }
         }
     }
+    /** Preview of the strength being chosen: same 8 ms one-shot the keyboard uses. */
+    private fun sampleVibration(strength: Int) {
+        @Suppress("DEPRECATION") val vibrator=getSystemService(VIBRATOR_SERVICE) as android.os.Vibrator
+        if(vibrator.hasVibrator())vibrator.vibrate(android.os.VibrationEffect.createOneShot(8,if(vibrator.hasAmplitudeControl())(strength*255/100).coerceIn(1,255) else android.os.VibrationEffect.DEFAULT_AMPLITUDE))
+    }
+    private fun sampleClick(volume: Int)=getSystemService(android.media.AudioManager::class.java).playSoundEffect(android.media.AudioManager.FX_KEY_CLICK,volume/100f)
     override fun onResume() {
         super.onResume()
         val manager=getSystemService(InputMethodManager::class.java)
@@ -403,7 +409,6 @@ class SettingsActivity : ComponentActivity() {
         Toggle("Phím dấu chấm",o.periodKey){change(o.copy(periodKey=it))}
     }
     Group("BỐ CỤC") {
-        Toggle("Dải gợi ý",o.suggestionStrip){change(o.copy(suggestionStrip=it))};Separator()
         Toggle("Cho phép khóa chữ hoa",o.capsLock){change(o.copy(capsLock=it))};Separator()
         Toggle("Chạm phím thông minh",o.smartTouch){change(o.copy(smartTouch=it))}
     }
@@ -431,8 +436,17 @@ class SettingsActivity : ComponentActivity() {
         Toggle("Dùng cỡ chữ của điện thoại",o.systemFontSize){change(o.copy(systemFontSize=it))}
         if(!o.systemFontSize) { Separator();Stepper("Cỡ chữ bàn phím",o.fontSize,80,140,5,"${o.fontSize}%"){change(o.copy(fontSize=it))} }
     }
+    // Live samples so font and size choices can be judged before opening the keyboard.
+    val p=LocalPalette.current
+    val family=when(o.font) { "Hệ thống"->FontFamily.Default;"Serif"->FontFamily.Serif;"Monospace"->FontFamily.Monospace;else->LumaFont }
+    val scale=if(o.systemFontSize)1f else o.fontSize/100f
+    Group("XEM TRƯỚC CHỮ") {
+        BasicText("Aa Ăă Ơơ Ưư Đđ 123",Modifier.fillMaxWidth().padding(16.dp).semantics { contentDescription="Mẫu chữ bàn phím" },style=TextStyle(color=p.text,fontFamily=family,fontSize=(22.5f*scale).sp))
+    }
     Group("BIỂU TƯỢNG CẢM XÚC") {
         Stepper("Kích thước emoji",o.emojiSize,80,150,10,"${o.emojiSize}%"){change(o.copy(emojiSize=it))}
+        Separator()
+        BasicText("😀 😂 ❤️ 👍 🔥 🙏 🇻🇳",Modifier.fillMaxWidth().padding(16.dp).semantics { contentDescription="Mẫu emoji theo kích thước đã chọn" },style=TextStyle(color=p.text,fontSize=(29f*o.emojiSize/100f).sp))
     }
     Footnote("Emoji lớn hơn sẽ có ít biểu tượng trên mỗi hàng. Cỡ emoji của thiết bị có thể khác hình trên iPhone.")
 }

@@ -126,6 +126,7 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
   Bổ sung (chưa build lại APK): ô raw TYPE_NULL gõ được Telex/VNI bằng DEL+ký tự (RawTelexTest 6 ca); direct chấp nhận vùng chọn tự điền phía sau từ của trình duyệt. 148/148 unit, lint 0 lỗi. Chưa thử native ô raw.
 - [x] Chạm phím thông minh kiểu iOS (user yêu cầu nghiên cứu công thức mở rộng vùng chạm theo ký tự kế tiếp): Bayes Gaussian×P(ký tự|tiền tố)^λ có mỏ neo; thêm xác suất chữ đầu từ, tính đồng bộ lúc chạm, tham số theo ngôn ngữ; bộ đo TouchFormulaResearchTest. Kết quả mô phỏng và công thức ở docs/systems/smart-touch.md. Chỉ kiểm JVM + build/lint; CHƯA cài/thử tay trên máy.
 - [ ] Học độ lệch chạm riêng từng người theo từng phím (cục bộ, bật/tắt/xóa được) và dùng bigram cho xác suất chữ đầu từ.
+- [x] Bảng nhớ tạm làm lại (user chê tạm bợ/xấu): tiêu đề + "Xóa tất cả" (chạm 2 lần mới xóa), lưới thẻ 2 cột (3 khi ngang) mục ghim lên đầu, icon ghim vector (viền/đặc xanh) và thùng rác thay chữ, nút ABC kiểu phím chức năng, cao bằng bàn phím. ClipboardPanelTest; native Redmi 0.6.2 ghim/hiển thị đạt (outputs/Luma-0.6.2-clipboard*.png). Chưa xem chế độ tối/ngang.
 - [x] Bỏ chữ tên ngôn ngữ ("Telex") ở thanh đề xuất khi chưa có gợi ý (user chê "phèn"). Chỉ kiểm build; chưa xem trên máy.
 - [ ] Thanh gợi ý/sửa từ chưa chuẩn như Laban Key (kể cả khi Laban chưa học): đánh giá lại nguồn từ điển/bigram tiếng Việt, xếp hạng theo ngữ cảnh, sửa lỗi gõ Telex sai phổ biến; học thói quen nhanh hơn (Laban ~1 tuần đạt ~95% đúng ý). Cần bộ đo chất lượng trước/sau.
 - [ ] Giao diện thanh gợi ý "không hay lắm": làm lại kiểu iOS/Laban (3 ô, ô giữa đậm, vạch ngăn, từ đang gõ trong ngoặc kép).
@@ -139,6 +140,14 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
   0.6.1: tùy chọn "Kiểu iOS 26" (Giao diện, mặc định bật): khung bo góc trên 22dp (outline clip, app nhìn xuyên ngoài góc), phím bo 8.5 không bóng đồng màu (sáng trắng/nền 222,224,230; tối 78,78,82/nền 36,36,38), phím cách trống, Return thường xám ↵ (hành động vẫn xanh), setBackgroundBlurRadius khi máy hỗ trợ. Nút công cụ chuyển về cuối phải, icon lưới 4 ô như SwiftKey/iOS 26. Ngang: quả cầu ra lề trái ngang hàng dưới (theo ảnh iOS 26 ngang). Native Redmi sáng/tối đã chụp (Luma-0.6.1-ios26-light/dark.png). Đợt 2: nền kính thật — root tint alpha 175/190 + setBackgroundBlurRadius 28dp khi isCrossWindowBlurEnabled (Redmi: supports_background_blur=1), view/panel không tô nền; bo đủ 4 góc; hàng emoji gần đây khi thanh trống. Native sáng/tối/ngang/bảng dịch đã chụp (Luma-0.6.1-glass-*.png). Trước đó còn: nền trong suốt thật + blur kiểu "kính" (chưa xác minh blur hiển thị trên Redmi), hàng emoji gần đây, bàn phím nổi cách mép như ảnh iOS 26 tối, ngang/bảng dịch/clipboard theo style mới.
 
 - [ ] Theme iOS 26 còn lại: chụp native hàng emoji gần đây, clipboard/giọng nói/viết tay trên nền kính; máy không hỗ trợ blur (Android <12/OPPO) dùng nền đặc — kiểm OPPO.
+
+## Rà Cài đặt + đối chiếu iOS 26/27 (2026-12-06)
+- [x] Cài đặt: xem trước chữ (phông/cỡ) và emoji (theo cỡ chọn); rung/âm thử khi chỉnh cường độ/âm lượng; bỏ trùng "Tự động viết hoa đầu câu" và "Dải gợi ý"; "Chạm hai lần dấu cách để thêm dấu chấm". Build/155 unit đạt; native Redmi màn Giao diện có mẫu chữ + emoji. Rung/âm thử chưa cảm nhận tay.
+- [x] Dấu câu thông minh kiểu iOS (mặc định bật, chỉ ô văn xuôi): “ ” ‘ ’ và -- → —. SmartPunctuationTest.
+- [ ] iOS: Hiển thị dự đoán trong dòng (chữ mờ ở ô nhập, Space/Tab chấp nhận).
+- [ ] iOS: Gõ đa ngôn ngữ (Việt + Anh không cần đổi bàn phím, gợi ý/sửa theo cả hai).
+- [ ] iOS: giữ Xóa lâu tăng tốc sang xóa theo từ.
+- [ ] iOS 27: thanh "Dán" sau khi sao chép — Luma đã có gợi ý dán văn bản/ảnh trên dải gợi ý; cân nhắc hiển thị xem trước nội dung (Android không cho biết app nguồn).
 
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.

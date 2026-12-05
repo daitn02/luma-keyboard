@@ -36,5 +36,7 @@ data class TypingOptions(
     val trackpadDelay: Int=350,
     val directTyping: Boolean=true,
     /** iOS 26 look: rounded keyboard top, uniform rounder keys without shadow, blank space, grey ↵ return. */
-    val ios26Style: Boolean=true
+    val ios26Style: Boolean=true,
+    /** iOS Smart Punctuation: curly quotes/apostrophes and -- → — in prose fields. */
+    val smartPunctuation: Boolean=true
 )

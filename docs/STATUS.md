@@ -1,5 +1,5 @@
-# Luma 0.6.1/code16 — gõ không gạch chân, gõ Việt trong trình duyệt, thanh công cụ trên; đã cài Redmi
-Ngày 2026-12-06. Đã commit 25f6a40 và push main lên GitHub (gồm 0.6.0–0.6.1); không tạo tag/Release, Release vẫn 0.4.1. APK outputs/LumaKeyboard-0.6.1-release.apk SHA c34035ff884fc9cfd7f4874e69d3fabf04065c6595d77085e716133727da5538, ký khóa release, install -r Redmi.
+# Luma 0.6.2/code17 — gõ không gạch chân, chạm thông minh, bảng nhớ tạm mới; đã cài Redmi
+Ngày 2026-12-06. Chưa commit/push. APK outputs/LumaKeyboard-0.6.2-release.apk SHA 6a7da772bad32dec4e8bd920eacade9b5868eb848136d771bd07267b2b6285c6, khóa release, install -r Redmi, giữ dữ liệu. Gồm cả phần Bare Browser/thanh trên của phiên chính tại thời điểm build.
 
 ## Đã có trong 0.6.1
 - Gõ không composing (directWrite + rewriteBefore), ô raw TYPE_NULL gõ Telex bằng key event (phiên underline-fix). Native Gõ thử: không gạch chân.
@@ -15,6 +15,10 @@ Ngày 2026-12-06. Đã commit 25f6a40 và push main lên GitHub (gồm 0.6.0–0
 - Độ nhạy: IME gõ nhanh 0 jank, p99 6ms @120Hz; cache Vibrator/AudioManager.
 - 153/153 unit, build + lint 0 lỗi.
 
+- Sau push 25f6a40 (chưa commit): rà Cài đặt (xem trước chữ/emoji, rung/âm thử, bỏ trùng, đổi tên) + Dấu câu thông minh. 155 unit/build/lint đạt. APK mới đã cài Redmi; native Giao diện thấy mẫu chữ và hàng emoji (Luma-0.6.1-settings-preview.png). OPPO: user tự cài 0.6.1 bản trước.
+
+- Bảng nhớ tạm làm lại: thẻ 2 cột, icon ghim/xóa vector, ghim lên đầu, xóa tất cả cần chạm 2 lần, cao bằng bàn phím. Native Redmi đạt; chưa xem tối/ngang. 156/156 unit, lint 0 lỗi (21 cảnh báo: thêm 3 chuỗi cứng cùng loại cũ).
+
 ## Tiếp theo
 1. Theme iOS 26: đã có nền kính (tint bán trong suốt + setBackgroundBlurRadius, Redmi hỗ trợ blur), bo 4 góc, bảng dịch/clipboard/giọng nói/viết tay trong suốt theo nền. Chưa thấy native: hàng emoji gần đây (chỉ hiện khi thanh gợi ý trống và có emoji gần đây); clipboard/giọng nói/viết tay chưa chụp.
 2. Chất lượng gợi ý/sửa từ như Laban + giao diện thanh gợi ý; cân nhắc mở restoreForeign cho mọi ô (sau khi có bộ đo).
@@ -23,3 +27,5 @@ Ngày 2026-12-06. Đã commit 25f6a40 và push main lên GitHub (gồm 0.6.0–0
 ## Lưu ý
 - Redmi 7e34b69b. Helper work/qa-060.py (Gõ thử) và work/qa-061-browser.py <package> <chuỗi...> (gõ vào ô đang focus của app khác, đọc EditText). Build `.\gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease`, ký scripts/sign-personal-release.ps1. Khóa .signing không đưa Git.
 - Repo public daitn02/luma-keyboard; Release vẫn 0.4.1.
+
+0.6.2/code17 (phiên chính build lại sau khi phiên underline-fix xong): gồm bảng nhớ tạm mới + rà Cài đặt + Dấu câu thông minh. 156/156 unit, lint 0 lỗi, SHA 6a7da772bad32dec4e8bd920eacade9b5868eb848136d771bd07267b2b6285c6, cài Redmi, Telex native đạt. Commit local, CHƯA push (chờ user). Helper work/qa-050.py geometry có fallback khi Return xám (iOS 26).

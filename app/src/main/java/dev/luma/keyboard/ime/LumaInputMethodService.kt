@@ -115,7 +115,7 @@ class LumaInputMethodService : InputMethodService() {
             val changed=p.language!=preferences.language
             if(changed) { learningContext.reset();session.finish();clearConversion();showLetters();session.language=p.language;generation++ }
             val inkChanged=p.handwritingTag!=preferences.handwritingTag
-            preferences=p;session.autoCap=p.autoCap && !p.language.kana && p.language!=InputLanguage.CHINESE_PINYIN;session.doubleSpace=p.doubleSpace;session.autoSpacePunctuation=p.options.autoSpacePunctuation;session.deleteOfferedWord=p.options.deleteGlideWord;session.composeWords=p.language.glideTag!=null;session.directWrite=p.options.directTyping
+            preferences=p;session.autoCap=p.autoCap && !p.language.kana && p.language!=InputLanguage.CHINESE_PINYIN;session.doubleSpace=p.doubleSpace;session.autoSpacePunctuation=p.options.autoSpacePunctuation;session.smartPunctuation=p.options.smartPunctuation;session.deleteOfferedWord=p.options.deleteGlideWord;session.composeWords=p.language.glideTag!=null;session.directWrite=p.options.directTyping
             clipboardMonitor.update(p.options.clipboardEnabled,p.options.clipboardScreenshots)
             if(!p.options.voiceEnabled && voice?.showing==true)showLetters()
             if(!p.options.clipboardEnabled && clipShowing)showLetters()
@@ -229,7 +229,7 @@ class LumaInputMethodService : InputMethodService() {
         }
         if(key=="CLIPBOARD") {
             if(session.policy.noLearning || !preferences.options.clipboardEnabled)return
-            session.finish();clearConversion();showLetters();clipShowing=true;keyboard?.visibility=View.GONE;clipPanel?.visibility=View.VISIBLE;clipPanel?.show(clips)
+            session.finish();clearConversion();showLetters();clipShowing=true;clipPanel?.fitHeight(keyboard?.height ?: 0);keyboard?.visibility=View.GONE;clipPanel?.visibility=View.VISIBLE;clipPanel?.show(clips)
             scope.launch(Dispatchers.IO){clipboardHistory.prune()};return
         }
         if(key=="HANDWRITING") {

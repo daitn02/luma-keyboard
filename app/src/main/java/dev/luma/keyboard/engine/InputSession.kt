@@ -24,6 +24,19 @@ class InputSession(private val port: EditorPort) {
     var autoCap = true
     var doubleSpace = true
     var autoSpacePunctuation=false
+    var smartPunctuation=false
+    /** iOS Smart Punctuation for prose: “quotes”, ‘single’/apostrophe’s, and a second hyphen turns "--" into "—". */
+    private fun punctuate(value: String): String {
+        if(!smartPunctuation || !policy.smartTyping || value.length!=1)return value
+        val before=port.beforeCursor(1).lastOrNull()
+        val opening=before==null || before.isWhitespace() || before in "([{“‘"
+        return when(value[0]) {
+            '"'->if(opening)"“" else "”"
+            '\''->if(before!=null && before.isLetterOrDigit())"’" else if(opening)"‘" else "’"
+            '-'->if(before=='-'){port.deletePrevious();"—"}else value
+            else->value
+        }
+    }
     var deleteOfferedWord=true
     var composeWords=false
     /** Laban-style typing: the current word is committed directly and rewritten in place, so hosts draw no composing underline. */
@@ -105,7 +118,7 @@ class InputSession(private val port: EditorPort) {
             }
         } else {
             finish()
-            port.commit(if (shifted && value.length == 1 && value[0].isLetter()) value.uppercase() else value)
+            port.commit(if (shifted && value.length == 1 && value[0].isLetter()) value.uppercase() else punctuate(value))
             if(autoSpacePunctuation && policy.smartTyping && value in listOf(".",",","!","?",":",";")) { port.commit(" ");punctuationSpace=true }
         }
         if (!capsLock) shifted = false
