@@ -1,0 +1,33 @@
+LUMA KEYBOARD 0.4.1 — RELEASE CÁ NHÂN
+Ngày: 2026-12-05
+
+CÀI VÀ CHỌN
+Cài LumaKeyboard-0.4.1-release.apk đè lên bản Luma cũ (không gỡ app). Mở Luma → Bật bàn phím → Chọn bàn phím → Luma Keyboard. Gõ thử trong app. Telex là mặc định, theme Tự động theo máy, xoay ngang dùng bố cục gọn và trải hết chiều ngang qua vùng camera trên điện thoại Android11+. Vẫn giữ vùng nút hệ thống, tablet dùng chiều rộng giới hạn.
+
+TÙY CHỈNH
+- Lựa chọn ưu tiên: Chạm phím thông minh (mặc định bật, hỗ trợ chạm lệch sát ranh giới theo ngữ cảnh, độc lập gợi ý từ); hàng số, hàng số mật khẩu, phím emoji/địa cầu/phẩy/chấm, dải gợi ý, giữ/vuốt xuống ra ký hiệu, độ nhạy, thời gian giữ, caps và xóa từ vuốt.
+- Giao diện: sáng/tối/tự động, chiều cao/mặt phím, font và cỡ chữ, kích thước emoji. Phản hồi bàn phím: âm/rung/cường độ/âm lượng.
+- Chỉnh sửa và đề xuất: tự sửa, viết hoa, gợi ý, chính tả/ngữ pháp cơ bản, lọc một số từ phản cảm. Nhấn Delete ngay sau tự sửa+dấu cách để hoàn tác. Tự sửa mặc định tắt để bạn chủ động chọn.
+- Từ điển cá nhân: nhập cụm từ và phím tắt rồi Thêm; chạm mục đã lưu để sửa/xóa. Ví dụ tdv → Trên đường về, gõ tdv+dấu cách. Không áp dụng trong password/email/URL.
+- Bảng nhớ tạm: bật Lưu lịch sử (mặc định tắt), rồi dùng nút clipboard ở đáy bàn phím. Lưu copy mới khi đang dùng Luma, ghim/xóa hoặc dán. Mục thường1giờ; ghim giữ đến xóa. Ảnh chỉ dán vào app nhận ảnh. Screenshot mới cần quyền ảnh và Luma đang hiện; quyền một số ảnh chỉ đọc được ảnh bạn đã chọn.
+- Giọng nói: chạm micro → cấp quyền Android → mở micro lại → Bắt đầu nghe → đọc → Dừng và chèn. ABC/Hủy bỏ phần chưa chèn của đoạn đang nghe; các đoạn đã nhận xong và chèn trước đó vẫn ở ô nhập. Khi mở bảng, mô hình được chuẩn bị sẵn nhưng chưa bật micro. Việt có sẵn, lần đầu giải nén khoảng78MB; ngôn ngữ khác tải trước trong Nhập bằng giọng nói. Không tự chuyển sang nhận dạng đám mây. Bản0.3 thay mô hình Việt và tách khoảng lặng bằng Silero VAD; kết quả tạm hiện khi đang đọc, các đoạn hoàn tất được chèn vào ô nhập.
+- Chính tả hệ thống: trong Chỉnh sửa và đề xuất chọn Trình kiểm tra chính tả mặc định → chọn Luma. App nhận phải hỗ trợ Android text-service. Ngữ pháp hiện là quy tắc cơ bản Việt/Anh.
+
+NHẬP LIỆU
+Sửa dấu: gõ viề, nhấn Space rồi xóa Space, nhấn s sẽ thành viế; cũng hỗ trợ đặt con trỏ sau từ Việt và đổi dấu. Email/URL/mật khẩu không mở lại từ.
+Telex: tieengs Vieetj → tiếng Việt. VNI: tie6ng1 Vie6t5. Giữ Space kéo ngang di chuyển con trỏ; giữ Delete xóa lặp, Shift hai lần khóa hoa. Giữ nguyên âm chọn ký tự phụ. Emoji có thanh danh mục bấm trực tiếp: gần đây, biểu cảm, cử chỉ/người, động vật/thiên nhiên, đồ ăn, du lịch, hoạt động, đồ vật, ký hiệu và cờ. Kéo ngang thanh để xem các nhóm ở cuối; nhóm đang chọn có nền nổi. Ô Tìm emoji lớn ở đầu bảng, hỗ trợ từ khóa Việt không dấu và Anh (ví dụ cuoi, heart), nút X đóng tìm và ABC trở về gõ chữ. Từ khóa chỉ tìm trong bảng, không gửi vào ô nhập. Hiển thị emoji Android.
+Bàn phím → bật các phương thức cần dùng; globe chuyển những mục đã bật. Trung Pinyin: gõ rồi chọn chữ Hán. Chỉ tiếng Trung có bút viết Hanzi; tải ML Kit một lần rồi nhận dạng trên máy. Nhật hiện Romaji→Hiragana/Katakana, chưa Kanji. Vuốt để gõ có Việt/Anh/Nga/Đức/Pháp/Tây Ban Nha/Bồ Đào Nha/Ý.
+
+DỮ LIỆU
+Không log văn bản/nét viết, không lưu audio hoặc học mật khẩu. Từ điển tự thêm, cấu hình/emoji gần đây và clipboard opt-in lưu cục bộ. Nhận dạng tiếng Việt VietASR/Sherpa-ONNX, ngôn ngữ khác Vosk trên máy; mạng chỉ tải model khi chọn. ML Kit tải/cập nhật mô hình và gửi metrics SDK Google theo điều khoản trong Quyền riêng tư; không nói app hoàn toàn không có Internet/metrics. Giấy phép trong Nguồn và giấy phép.
+
+GIỚI HẠN
+Đã tích hợp các nhóm chức năng trong ảnh Gboard. Chưa tương đương toàn bộ Gboard hoặc giống iPhone100%:19phương thức, Nhật chưa Kanji, gợi ý/sửa lỗi từ offline đơn giản, grammar quy tắc cơ bản, chưa dự đoán câu. Voice13packs, một số ngôn ngữ chưa có; độ chính xác phụ thuộc model và giọng/micro. Chưa nghiệm thu mọi app/WebView/TalkBack/font lớn/pin/đa hãng hoặc chứng minh độ mượt như iPhone. Xem Luma-0.4.1-KIEM-THU-RELEASE.txt để phân biệt check đã chạy và phần chờ thử.
+
+MÃ NGUỒN
+Source zip có dự án Android Studio, docs/ROADMAP.md và docs/STATUS.md. JDK17, SDK35, NDK27/CMake3.22.1. Build: gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug. Không dùng UTP trên điện thoại cá nhân; APK release đã ký riêng, không bật debug; chưa publish Play Store.
+
+BẢN RELEASE 0.4.1
+Bản release có tất cả chức năng đã triển khai, không hạn dùng hoặc khóa chức năng. Đây không phải cam kết đủ mọi tính năng Gboard/iPhone hoặc không còn lỗi. Luma0.4.1 đã cài đè lên0.4.0 trên OPPO, không gỡ app; hiện chọn Luma/Telex để dùng hằng ngày. Bộ nhận dạng giọng nói giữ nguyên.
+Khóa ký cá nhân và mật khẩu được bảo vệ bằng Windows DPAPI nằm riêng trong thư mục .signing của dự án trên PC; source zip không chứa khóa. Giữ và sao lưu thư mục này để ký bản cập nhật. Mật khẩu DPAPI gắn với tài khoản Windows hiện tại; muốn chuyển máy cần xuất mật khẩu an toàn từ tài khoản này. Không tạo khóa mới thay thế khóa hiện có.
+Build release: gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease, sau đó scripts/sign-personal-release.ps1. Các bản cập nhật tiếp theo dùng cùng khóa release. Không cài lại APK debug cũ đè lên release hoặc tự gỡ app để xử lý lỗi chữ ký. Chỉ dùng -CreateMigration cho lần chuyển debug→release trên thiết bị API28+.

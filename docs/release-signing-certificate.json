@@ -1,0 +1,8 @@
+{
+  "subject": "CN=Luma Personal Release, O=Luma",
+  "algorithm": "RSA-3072",
+  "sha256": "5a190eaa03bf8369d22449b47c01879d23764bf445da338a8148e0d6c403f9e8",
+  "privateKey": ".signing/luma-personal-release.p12",
+  "passwordProtection": "Windows DPAPI, current user",
+  "alias": "luma-personal-release"
+}

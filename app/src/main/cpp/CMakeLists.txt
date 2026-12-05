@@ -1,0 +1,7 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(luma_pinyin)
+file(GLOB PINYIN_CORE CONFIGURE_DEPENDS "aosp/share/*.cpp")
+add_library(luma_pinyin SHARED pinyin_bridge.cpp ${PINYIN_CORE})
+target_include_directories(luma_pinyin PRIVATE aosp/include)
+target_compile_options(luma_pinyin PRIVATE -fno-strict-aliasing -Wno-register -Wno-deprecated -Wno-format)
+target_link_options(luma_pinyin PRIVATE "-Wl,-z,max-page-size=16384")

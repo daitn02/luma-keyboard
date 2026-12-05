@@ -1,0 +1,44 @@
+Luma voice component notices — 2026-12-05
+
+Vosk Android 0.3.75, Copyright Alpha Cephei Inc., Apache License 2.0.
+Source: https://github.com/alphacep/vosk-api
+Models and model license table: https://alphacephei.com/vosk/models
+
+Bundled Vietnamese model: VietASR 70k, converted to Zipformer int8 (Apache 2.0).
+Original: https://huggingface.co/zzasdf/viet_iter3_pseudo_label
+Conversion: https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-vi-int8-2025-04-20
+Model filenames and weights are unmodified; repacked with Silero VAD for Android.
+Packed size: 58,759,436 bytes; installed approximately 78 MB.
+Bundled ZIP SHA-256: 0ce3a77d28a0cc9feea9dffaf97dd7b104a78195e1ad84feca157fe82bfb5352
+No upstream test WAVs are shipped. Prior Vosk Vietnamese model is no longer bundled.
+
+Sherpa-ONNX 2.0.3, copyright Xiaomi Corporation and contributors, Apache 2.0.
+Source/binary: https://github.com/k2-fsa/sherpa-onnx/releases/tag/v2.0.3
+AAR SHA-256: 7744a3a8f08f017d59c2d8ed8d9b700345561f5abe9f4e06dc6eaef3a0b977b4
+License: SHERPA-APACHE-2.0.txt. Dependencies: SHERPA-DEPENDENCIES.txt.
+Silero VAD (MIT), copyright Silero Team, used for local speech endpoint detection.
+Model: https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx
+Source: https://github.com/snakers4/silero-vad
+License: SILERO-MIT.txt.
+Sherpa's statically linked ONNX Runtime Android 1.28.2 pack:
+https://github.com/csukuangfj/onnxruntime-libs/releases/tag/v1.28.2
+Runtime source fork: https://github.com/csukuangfj/onnxruntime
+MIT license: ONNXRUNTIME-LICENSE.txt; third-party notices: ONNXRUNTIME-NOTICE.txt.
+Notice source blob: e925f75090a4666e1f8d0b76cec7ec85d696747e.
+Main upstream: https://github.com/microsoft/onnxruntime
+
+Optional models, downloaded only when the user selects Download:
+vosk-model-small-en-us-0.15, vosk-model-small-cn-0.22,
+vosk-model-small-ja-0.22, vosk-model-small-ru-0.22,
+vosk-model-small-de-0.15, vosk-model-small-fr-0.22,
+vosk-model-small-es-0.42, vosk-model-small-pt-0.3,
+vosk-model-small-it-0.22, vosk-model-small-nl-0.22,
+vosk-model-small-tr-0.3, vosk-model-small-pl-0.22.
+The upstream model catalog lists these models under Apache 2.0.
+All downloads use https://alphacephei.com/vosk/models/<model-name>.zip.
+
+JNA 5.18.1 is used under the Apache 2.0 option of its dual license.
+Source: https://github.com/java-native-access/jna
+Full license: JNA-AL2.0.txt; attribution: JNA-NOTICE.txt.
+Full Vosk/model license: VOSK-APACHE-2.0.txt.
+No Apple fonts, emoji graphics or proprietary speech assets are included.

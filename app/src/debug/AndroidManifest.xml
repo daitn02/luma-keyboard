@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries><intent><action android:name="android.intent.action.TTS_SERVICE" /></intent></queries>
+    <application>
+        <activity android:name="dev.luma.keyboard.debug.EditorFixtureActivity" android:exported="true" android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" android:windowSoftInputMode="stateAlwaysVisible|adjustResize" />
+    </application>
+</manifest>

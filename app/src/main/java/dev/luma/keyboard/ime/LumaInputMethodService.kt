@@ -1,0 +1,532 @@
+package dev.luma.keyboard.ime
+
+import android.content.Intent
+import android.graphics.Color
+import android.inputmethodservice.InputMethodService
+import android.media.AudioManager
+import android.os.*
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import android.widget.FrameLayout
+import android.widget.Toast
+import dev.luma.keyboard.emoji.EmojiRepository
+import dev.luma.keyboard.engine.*
+import dev.luma.keyboard.settings.*
+import dev.luma.keyboard.ui.IosKeyboardView
+import dev.luma.keyboard.ui.ImeInsetFrame
+import dev.luma.keyboard.ui.HandwritingPanel
+import dev.luma.keyboard.ui.ClipboardPanel
+import dev.luma.keyboard.clipboard.*
+import dev.luma.keyboard.voice.VoiceController
+import androidx.core.view.inputmethod.*
+import kotlinx.coroutines.*
+import dev.luma.keyboard.diagnostics.ImePerformance
+import java.util.concurrent.Executors
+
+class LumaInputMethodService : InputMethodService() {
+    private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private lateinit var store: SettingsStore
+    private var preferences=KeyboardPreferences()
+    private var keyboard: IosKeyboardView? = null
+    private var inkPanel: HandwritingPanel?=null
+    private var rootView: FrameLayout?=null
+    private var handwriting: HandwritingRecognizer?=null
+    private var inkShowing=false
+    private var inkReady=false
+    private var inkCandidates=emptyList<String>()
+    private var inkRequest=0L
+    private var inkJob: Job?=null
+    private val worker=Executors.newSingleThreadExecutor().asCoroutineDispatcher()
+    private var pinyin: PinyinDecoder?=null
+    private var pinyinCandidates=emptyList<PinyinCandidate>()
+    private val conversionRaw=StringBuilder()
+    private var candidates=emptyList<String>()
+    private var candidateKind=""
+    private var generation=0L
+    private var conversionRequest=0L
+    private var selectingPinyin=false
+    private val queuedKeys=ArrayDeque<String>()
+    private var glideDecoder: GlideDecoder?=null
+    private var glideLanguage: InputLanguage?=null
+    private var nextKeyModel: NextKeyModel?=null
+    private var nextKeyTag: String?=null
+    private var touchJob: Job?=null
+    private var touchRequest=0L
+    private var wordAdvisor: WordSuggestions?=null
+    private var wordsTag: String?=null
+    private var lexicon=emptyList<LexiconWord>()
+    private var appliedDark: Boolean?=null
+    private var personalWords=emptyList<PersonalWord>()
+    private var adviceRaw=""
+    private var advice=WordAdvice(emptyList())
+    private var adviceJob: Job?=null
+    private lateinit var clipboardHistory: ClipboardHistory
+    private lateinit var clipboardMonitor: ClipboardMonitor
+    private var clipPanel: ClipboardPanel?=null
+    private var clipShowing=false
+    private var clips=emptyList<ClipEntry>()
+    @Volatile private var captureAllowed=false
+    private data class ClipChoice(val token: String,val label: String,val entry: ClipEntry,val value: String?=null)
+    private var clipChoices=emptyList<ClipChoice>()
+    private var voice: VoiceController?=null
+    private var emojiRepository: EmojiRepository? = null
+    private var lastShiftAt=0L
+    private val editorPort=AndroidEditorPort(
+        connection={currentInputConnection},editor={currentInputEditorInfo},
+        sendKey={sendDownUpKeyEvents(it)},sendChar={sendKeyChar(it)}
+    )
+    private val session=InputSession(editorPort)
+    override fun onCreate() {
+        super.onCreate();store=SettingsStore(this)
+        clipboardHistory=ClipboardHistory(this)
+        clipboardMonitor=ClipboardMonitor(this,clipboardHistory){captureAllowed && preferences.options.clipboardEnabled && !session.policy.noLearning}
+        scope.launch { clipboardHistory.entries.collect { clips=it;clipPanel?.show(it);if(!clipShowing)requestAdvice() } }
+        scope.launch { while(isActive) { delay(60000);withContext(Dispatchers.IO){clipboardHistory.prune()} } }
+        scope.launch { PersonalDictionary(this@LumaInputMethodService).entries.collect { personalWords=it } }
+        scope.launch { store.preferences.collect { p ->
+            val changed=p.language!=preferences.language
+            if(changed) { session.finish();clearConversion();showLetters();session.language=p.language;generation++ }
+            val inkChanged=p.handwritingTag!=preferences.handwritingTag
+            preferences=p;session.autoCap=p.autoCap && !p.language.kana && p.language!=InputLanguage.CHINESE_PINYIN;session.doubleSpace=p.doubleSpace;session.autoSpacePunctuation=p.options.autoSpacePunctuation;session.deleteOfferedWord=p.options.deleteGlideWord;session.composeWords=p.language.glideTag!=null
+            clipboardMonitor.update(p.options.clipboardEnabled,p.options.clipboardScreenshots)
+            if(!p.options.voiceEnabled && voice?.showing==true)showLetters()
+            if(!p.options.clipboardEnabled && clipShowing)showLetters()
+            if(!p.options.capsLock && session.capsLock)session.shift(false)
+            session.refreshCaps();updateUi()
+            if(p.language.glideTag!=null) scope.launch(worker) { loadWords(p.language);if(p.options.smartTouch)loadNextKeyModel(p.language) }
+            requestTouchPriors()
+            if(inkChanged && inkShowing) prepareInk()
+        } }
+        scope.launch {
+            emojiRepository=withContext(Dispatchers.IO) { EmojiRepository.load(this@LumaInputMethodService) }
+            keyboard?.repository=emojiRepository
+        }
+    }
+    override fun onCreateInputView(): View {
+        if(Build.VERSION.SDK_INT>=28)window?.window?.let { imeWindow ->
+            val params=imeWindow.attributes
+            params.layoutInDisplayCutoutMode=if(Build.VERSION.SDK_INT>=30)android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            imeWindow.attributes=params
+            if(Build.VERSION.SDK_INT>=30)imeWindow.setDecorFitsSystemWindows(false)
+        }
+        val root=ImeInsetFrame(this);rootView=root;appliedDark=null
+        val keys=IosKeyboardView(this);keyboard=keys
+        keys.repository=emojiRepository;keys.onKey=::handleKey;keys.onFeedback=::feedback;keys.onGlide=::handleGlide
+        root.addView(keys,FrameLayout.LayoutParams(-1,-2))
+        val ink=HandwritingPanel(this);inkPanel=ink;ink.visibility=View.GONE
+        ink.onAction=::handleInkAction;ink.onInk=::handleInk
+        root.addView(ink,FrameLayout.LayoutParams(-1,-2))
+        val clipboard=ClipboardPanel(this);clipPanel=clipboard;clipboard.visibility=View.GONE;clipboard.onAction=::handleClipboard
+        clipboard.onImage={ entry,view -> scope.launch {
+            val bitmap=withContext(Dispatchers.IO) { runCatching {
+                val uri=clipboardHistory.imageUri(entry) ?: return@runCatching null
+                if(Build.VERSION.SDK_INT>=29)contentResolver.loadThumbnail(uri,android.util.Size(128,128),null)else contentResolver.openInputStream(uri)?.use { android.graphics.BitmapFactory.decodeStream(it,null,android.graphics.BitmapFactory.Options().apply { inSampleSize=8 }) }
+            }.getOrNull() }
+            if(view.tag==entry.id && bitmap!=null)view.setImageBitmap(bitmap)
+        } }
+        root.addView(clipboard,FrameLayout.LayoutParams(-1,-2))
+        voice?.close()
+        val speaking=VoiceController(this,scope,{generation},{session.policy.compose && !session.policy.noLearning && preferences.options.voiceEnabled},{text,language ->
+            val cjk=language.kana || language==InputLanguage.CHINESE_PINYIN
+            var content=if(cjk)text.replace(" ","")else text.trim()
+            if(preferences.autoCap && session.shifted && !cjk)content=content.replaceFirstChar { it.titlecase() }
+            if(!cjk && currentInputConnection?.getTextBeforeCursor(1,0)?.lastOrNull()?.isWhitespace()==false)session.insertLiteral(" ")
+            session.insertLiteral(content+if(cjk)""else" ");updateUi()
+        },{showLetters()})
+        voice=speaking;speaking.view.visibility=View.GONE;root.addView(speaking.view,FrameLayout.LayoutParams(-1,-2))
+        ImePerformance.attach(keys,window?.window)
+        inkShowing=false;updateUi();return root
+    }
+    override fun onStartInput(attribute: EditorInfo?,restarting: Boolean) {
+        super.onStartInput(attribute,restarting)
+        captureAllowed=false
+        generation++;inkRequest++;inkJob?.cancel();clearConversion();showLetters()
+        session.reset(EditorPolicy(attribute?.inputType ?: 0,attribute?.imeOptions ?: 0))
+        session.autoCap=preferences.autoCap && !preferences.language.kana && preferences.language!=InputLanguage.CHINESE_PINYIN;session.doubleSpace=preferences.doubleSpace
+        if(session.language!=preferences.language) session.language=preferences.language
+        adviceRaw="";advice=WordAdvice(emptyList());lastShiftAt=0;keyboard?.resetTouchState();updateUi()
+    }
+    override fun onStartInputView(info: EditorInfo?,restarting: Boolean) {
+        super.onStartInputView(info,restarting);session.refreshCaps();updateUi();requestAdvice()
+    }
+    override fun onFinishInput() { voice?.close();generation++;inkRequest++;session.finish();clearConversion();keyboard?.resetTouchState();super.onFinishInput() }
+    override fun onFinishInputView(finishingInput: Boolean) { captureAllowed=false;showLetters();inkRequest++;session.finish();clearConversion();keyboard?.resetTouchState();super.onFinishInputView(finishingInput) }
+    override fun onWindowShown() { super.onWindowShown();updateUi() }
+    override fun onWindowHidden() { captureAllowed=false;showLetters();super.onWindowHidden() }
+    override fun onEvaluateFullscreenMode() = false
+    override fun onUpdateSelection(oldSelStart: Int,oldSelEnd: Int,newSelStart: Int,newSelEnd: Int,candidatesStart: Int,candidatesEnd: Int) {
+        super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd)
+        if(session.compositionText.isNotEmpty() && (newSelStart!=candidatesEnd || newSelEnd!=candidatesEnd)) { session.selectionChanged();clearConversion() }
+        if(session.compositionText.isEmpty()) {
+            if(oldSelStart!=newSelStart || oldSelEnd!=newSelEnd)session.allowContextEdit()
+            session.refreshCaps()
+        }
+        updateUi()
+    }
+    override fun onKeyDown(keyCode: Int,event: KeyEvent?): Boolean {
+        if(keyCode==KeyEvent.KEYCODE_BACK && voice?.showing==true) { showLetters();return true }
+        if(keyCode==KeyEvent.KEYCODE_BACK && clipShowing) { showLetters();return true }
+        if(keyCode==KeyEvent.KEYCODE_BACK && inkShowing) { showLetters();return true }
+        if(keyCode==KeyEvent.KEYCODE_BACK && keyboard?.closePanel()==true) return true
+        return super.onKeyDown(keyCode,event)
+    }
+    private fun handleKey(key: String) {
+        val started=ImePerformance.beginKey()
+        try { editorPort.batchEdit { processKey(key) } } finally { ImePerformance.endKey(started) }
+    }
+    private fun processKey(key: String) {
+        if(selectingPinyin) { if(queuedKeys.size<128)queuedKeys.addLast(key);return }
+        val now=SystemClock.uptimeMillis()
+        if(key.startsWith("CANDIDATE:")) {
+            val parts=key.split(':',limit=3);val index=parts.getOrNull(1)?.toIntOrNull() ?: return
+            val expected=if(candidateKind=="clipboard")clipChoices.getOrNull(index)?.token else candidates.getOrNull(index)
+            if(parts.getOrNull(2)==expected)selectCandidate(index)
+            return
+        }
+        if(key!="SHIFT")conversionRequest++ // A delayed decode must never insert after a later key or field change.
+        if(key=="VOICE") {
+            if(!session.policy.compose || session.policy.noLearning || !preferences.options.voiceEnabled)return
+            session.finish();clearConversion();showLetters();keyboard?.visibility=View.GONE;voice?.view?.visibility=View.VISIBLE;voice?.open(preferences.language);return
+        }
+        if(key=="CLIPBOARD") {
+            if(session.policy.noLearning || !preferences.options.clipboardEnabled)return
+            session.finish();clearConversion();showLetters();clipShowing=true;keyboard?.visibility=View.GONE;clipPanel?.visibility=View.VISIBLE;clipPanel?.show(clips)
+            scope.launch(Dispatchers.IO){clipboardHistory.prune()};return
+        }
+        if(key=="HANDWRITING") {
+            if(preferences.language!=InputLanguage.CHINESE_PINYIN || !session.policy.compose)return
+            session.finish();clearConversion();inkShowing=true;keyboard?.visibility=View.GONE;inkPanel?.visibility=View.VISIBLE;prepareInk();return
+        }
+        if(session.policy.compose && (preferences.language.kana || preferences.language==InputLanguage.CHINESE_PINYIN) && handleConversionKey(key)) { updateUi();return }
+        if(conversionRaw.isNotEmpty() && key!="SHIFT") { session.finish();clearConversion() }
+        if(candidateKind=="glide" && key !in listOf("SHIFT","FINISH","CURSOR_START")) { candidates=emptyList();candidateKind="";keyboard?.setCandidates(emptyList()) }
+        if(key!="SHIFT") lastShiftAt=0
+        val coreStarted=ImePerformance.beginKey()
+        when {
+            key=="SHIFT" -> { session.shift(preferences.options.capsLock && lastShiftAt>0 && now-lastShiftAt<300);lastShiftAt=if(session.capsLock) 0 else now }
+            key=="DELETE" -> session.delete()
+            key=="SPACE" -> if(!acceptBoundary(now))return
+            key=="RETURN" -> session.enter()
+            key=="LANG" -> {
+                val language=EnabledLanguages.next(session.language,preferences.enabledLanguages)
+                session.language=language;preferences=preferences.copy(language=language)
+                generation++;clearConversion();showLetters();session.autoCap=preferences.autoCap && !language.kana && language!=InputLanguage.CHINESE_PINYIN;session.composeWords=language.glideTag!=null;session.refreshCaps()
+                scope.launch { store.setLanguage(language) }
+            }
+            key=="PICKER" -> getSystemService(InputMethodManager::class.java).showInputMethodPicker()
+            key=="SETTINGS" -> { session.finish();startActivity(Intent(this,SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));requestHideSelf(0) }
+            key=="FINISH" || key=="CURSOR_START" -> session.finish()
+            key.startsWith("CURSOR:") -> { val steps=key.substringAfter(':').toIntOrNull() ?: 0;repeat(kotlin.math.abs(steps)) { session.move(if(steps<0) -1 else 1) } }
+            key.startsWith("EMOJI:") -> {
+                val emoji=key.substringAfter(':');session.insertEmoji(emoji)
+                if(!session.policy.noLearning) scope.launch { store.rememberEmoji(emoji) }
+            }
+            key.startsWith("LITERAL:") -> session.insertLiteral(key.substringAfter(':'))
+            else -> session.type(key,now)
+        }
+        ImePerformance.endSection(0,coreStarted)
+        updateUi()
+        if(key!="SHIFT" && key!="PICKER" && key!="SETTINGS"){requestTouchPriors();requestAdvice()}
+    }
+    private fun matchingPersonal()=personalWords.filter { it.language=="*" || it.language==(preferences.language.glideTag ?: preferences.language.tag.substringBefore('-')) }
+    private fun acceptBoundary(now: Long): Boolean {
+        val original=session.compositionText
+        val shortcut=if(session.policy.smartTyping && original.isNotEmpty())matchingPersonal().firstOrNull { it.shortcut.isNotBlank() && it.shortcut.equals(original,true) }?.word else null
+        val correct=preferences.options.autoCorrection && session.policy.smartTyping && original.length>=4 && preferences.language.glideTag!=null
+        if(shortcut==null && correct && adviceRaw!=original) {
+            val token=conversionRequest;val field=generation;val language=preferences.language;val personal=matchingPersonal();val blocked=preferences.options.blockOffensive
+            selectingPinyin=true;adviceJob?.cancel()
+            scope.launch {
+                val result=withContext(worker) { try { val jobContext=currentCoroutineContext();loadWords(language);wordAdvisor?.advise(original,personal,blocked){jobContext.ensureActive()} ?: WordAdvice(emptyList()) }catch(cancel: CancellationException){throw cancel}catch(_: Exception){WordAdvice(emptyList())} }
+                if(token!=conversionRequest || field!=generation || original!=session.compositionText)return@launch
+                val follow=queuedKeys.toList();queuedKeys.clear();selectingPinyin=false
+                commitBoundary(original,result.correction,now);updateUi();requestAdvice();follow.forEach(::handleKey)
+            }
+            return false
+        }
+        val replacement=shortcut ?: if(correct && adviceRaw==original)advice.correction else null
+        commitBoundary(original,replacement,now)
+        return true
+    }
+    private fun commitBoundary(original: String,replacement: String?,now: Long) = editorPort.batchEdit {
+        if(replacement!=null && replacement!=original)session.offerWord(replacement)
+        session.type(" ",now)
+        if(replacement!=null && replacement!=original)session.rememberCorrection(original,replacement)
+    }
+    private fun requestAdvice() {
+        val tick=ImePerformance.beginKey()
+        try { scheduleAdvice() } finally { ImePerformance.endSection(2,tick) }
+    }
+    private fun scheduleAdvice() {
+        adviceJob?.cancel()
+        if(selectingPinyin || voice?.showing==true || inkShowing || clipShowing)return
+        val o=preferences.options
+        if(!session.policy.smartTyping || candidateKind=="glide")return
+        if(session.compositionText.isEmpty() && !session.policy.noLearning && o.clipboardEnabled && o.clipboardSuggestions) {
+            val recent=clips.maxByOrNull { it.created }
+            if(recent!=null) {
+                clipChoices=buildList {
+                    add(ClipChoice(recent.id+"-full",if(recent.image)"Dán ảnh"else"Dán: "+recent.text.replace('\n',' ').take(16),recent,if(recent.image)null else recent.text))
+                    if(o.clipboardEntities && !recent.image)ClipboardEntities.extract(recent.text).take(2).forEachIndexed { i,value -> add(ClipChoice(recent.id+"-$i",value.take(20),recent,value)) }
+                }
+                candidates=clipChoices.map { it.label };candidateKind="clipboard";keyboard?.setCandidates(candidates,ids=clipChoices.map { it.token });return
+            }
+        }
+        if(preferences.language.glideTag==null)return
+        val language=preferences.language;val raw=session.compositionText;val field=generation;val token=++conversionRequest
+        if(!o.suggestWords && !o.autoCorrection && !o.checkSpelling) { if(candidateKind=="typing") { candidates=emptyList();keyboard?.setCandidates(emptyList()) };return }
+        val personal=matchingPersonal()
+        adviceJob=scope.launch {
+            if(raw.isNotEmpty())delay(24)
+            val result=withContext(worker) { val jobContext=currentCoroutineContext();loadWords(language);wordAdvisor?.advise(raw,personal,o.blockOffensive){jobContext.ensureActive()} ?: WordAdvice(emptyList()) }
+            if(field!=generation || token!=conversionRequest || session.compositionText!=raw || !session.policy.smartTyping)return@launch
+            adviceRaw=raw;advice=result
+            candidates=if(o.suggestWords)result.words else emptyList();candidateKind="typing";keyboard?.setCandidates(candidates)
+            if(o.checkSpelling && raw.isNotEmpty()) {
+                val marked=android.text.SpannableString(raw)
+                if(result.misspelled)marked.setSpan(android.text.style.SuggestionSpan(this@LumaInputMethodService,result.words.filterNot { it==raw }.toTypedArray(),android.text.style.SuggestionSpan.FLAG_MISSPELLED or android.text.style.SuggestionSpan.FLAG_EASY_CORRECT),0,raw.length,android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                currentInputConnection?.setComposingText(marked,1)
+            }
+        }
+    }
+    private fun clearConversion() {
+        clearTouchPriors()
+        adviceJob?.cancel();adviceJob=null
+        conversionRequest++;conversionRaw.clear();pinyinCandidates=emptyList()
+        selectingPinyin=false;queuedKeys.clear()
+        candidates=emptyList();candidateKind="";keyboard?.setCandidates(emptyList())
+    }
+    private fun showLetters() {
+        voice?.close();voice?.view?.visibility=View.GONE
+        clipShowing=false;clipPanel?.visibility=View.GONE
+        inkShowing=false;inkReady=false;inkRequest++;inkJob?.cancel()
+        keyboard?.visibility=View.VISIBLE;inkPanel?.visibility=View.GONE
+        inkCandidates=emptyList();inkPanel?.clearInk();inkPanel?.showCandidates(emptyList())
+    }
+    private fun handleClipboard(action: String) {
+        if(action=="CLIP_CLOSE") { showLetters();return }
+        if(session.policy.noLearning || !preferences.options.clipboardEnabled)return
+        val id=action.substringAfter(':',"")
+        when {
+            action=="CLIP_CLEAR" -> scope.launch(Dispatchers.IO){clipboardHistory.clear()}
+            action.startsWith("CLIP_DELETE:") -> scope.launch(Dispatchers.IO){clipboardHistory.delete(id)}
+            action.startsWith("CLIP_PIN:") -> scope.launch(Dispatchers.IO){clipboardHistory.pin(id)}
+            action.startsWith("CLIP_PASTE:") -> clips.firstOrNull { it.id==id }?.let(::pasteClip)
+        }
+    }
+    private fun pasteClip(entry: ClipEntry,value: String?=null) {
+        if(session.policy.noLearning || !preferences.options.clipboardEnabled)return
+        session.finish()
+        if(!entry.image || value!=null)session.insertLiteral(value ?: entry.text)
+        else {
+            val uri=clipboardHistory.imageUri(entry) ?: return
+            val ic=currentInputConnection ?: return;val editor=currentInputEditorInfo ?: return
+            val info=InputContentInfoCompat(uri,android.content.ClipDescription("Hình ảnh đã sao chép",arrayOf(entry.mime)),null)
+            val success=runCatching { InputConnectionCompat.commitContent(ic,editor,info,InputConnectionCompat.INPUT_CONTENT_GRANT_READ_URI_PERMISSION,null) }.getOrDefault(false)
+            if(!success)Toast.makeText(this,"Ứng dụng này không hỗ trợ dán ảnh từ bàn phím",Toast.LENGTH_SHORT).show()
+        }
+    }
+    private fun prepareInk() {
+        inkReady=false;inkCandidates=emptyList();inkPanel?.clearInk();inkPanel?.showCandidates(emptyList())
+        val tag=preferences.handwritingTag
+        val recognizer=handwriting ?: HandwritingRecognizer(this).also { handwriting=it }
+        var completed=false
+        inkPanel?.status("Đang kiểm tra mô hình viết tay $tag…",false,true)
+        recognizer.downloaded(tag,{ ready ->
+            completed=true
+            if(!inkShowing || preferences.handwritingTag!=tag)return@downloaded
+            inkReady=ready
+            inkPanel?.status(if(ready) "Viết tay · $tag · Nhận dạng trên máy" else "Viết tay · $tag. Tải một lần, sau đó dùng ngoại tuyến. SDK Google gửi số liệu sử dụng/hiệu năng; xem Quyền riêng tư.",ready)
+        },{ message -> completed=true;if(inkShowing && preferences.handwritingTag==tag)inkPanel?.status(message,false) })
+        scope.launch { delay(15000);if(!completed && inkShowing && preferences.handwritingTag==tag)inkPanel?.status("Chưa kiểm tra được mô hình $tag. Chạm Tải mô hình để thử lại.",false) }
+    }
+    private fun handleInkAction(action: String) {
+        when {
+            action=="INK_CLOSE" -> showLetters()
+            action=="INK_DOWNLOAD" -> {
+                val tag=preferences.handwritingTag
+                inkPanel?.status("Đang tải mô hình $tag…",false,true)
+                handwriting?.download(tag,{ if(inkShowing && preferences.handwritingTag==tag)prepareInk() },{ message -> if(inkShowing && preferences.handwritingTag==tag)inkPanel?.status(message,false) })
+            }
+            action.startsWith("INK_CANDIDATE:") -> {
+                if(!inkReady || !session.policy.compose)return
+                val word=inkCandidates.getOrNull(action.substringAfter(':').toIntOrNull() ?: -1) ?: return
+                session.insertLiteral(word);inkPanel?.clearInk();inkCandidates=emptyList();inkPanel?.showCandidates(emptyList());updateUi()
+            }
+            else -> handleKey(action)
+        }
+    }
+    private fun handleInk(strokes: List<List<InkSample>>,width: Float,height: Float) {
+        val token=++inkRequest;val field=generation;val tag=preferences.handwritingTag
+        inkJob?.cancel();inkCandidates=emptyList();inkPanel?.showCandidates(emptyList())
+        if(!inkReady || !inkShowing || strokes.isEmpty() || !session.policy.compose || preferences.language!=InputLanguage.CHINESE_PINYIN)return
+        inkJob=scope.launch {
+            delay(300)
+            handwriting?.recognize(tag,strokes,width,height,{ words ->
+                if(token==inkRequest && field==generation && inkShowing && session.policy.compose) {
+                    inkCandidates=words;inkPanel?.showCandidates(words)
+                }
+            },{ message -> if(token==inkRequest && inkShowing)inkPanel?.status(message,true) })
+        }
+    }
+    private fun clearTouchPriors() {
+        touchRequest++;touchJob?.cancel();touchJob=null;keyboard?.setTouchPriors(emptyMap())
+    }
+    private fun loadNextKeyModel(language: InputLanguage): NextKeyModel? {
+        val tag=language.glideTag ?: return null
+        if(nextKeyTag==tag)return nextKeyModel
+        loadWords(language)
+        return NextKeyModel(lexicon).also {nextKeyModel=it;nextKeyTag=tag}
+    }
+    private fun requestTouchPriors() {
+        clearTouchPriors()
+        val language=preferences.language
+        val raw=session.composer.rawText
+        if(!preferences.options.smartTouch || !session.policy.smartTyping || session.policy.noLearning || raw.isEmpty() || language.glideTag==null)return
+        val field=generation;val request=touchRequest
+        touchJob=scope.launch {
+            val values=withContext(worker) {
+                val context=currentCoroutineContext();context.ensureActive()
+                loadNextKeyModel(language)?.predict(raw,language){context.ensureActive()}.orEmpty()
+            }
+            if(field==generation && request==touchRequest && language==preferences.language && raw==session.composer.rawText && preferences.options.smartTouch && session.policy.smartTyping && !session.policy.noLearning)keyboard?.setTouchPriors(values)
+        }
+    }
+    private fun loadWords(language: InputLanguage) {
+        val tag=language.glideTag ?: return
+        if(wordsTag==tag)return
+        val words=assets.open("glide/$tag.tsv").bufferedReader().useLines { lines ->
+            lines.take(20000).mapNotNull { line ->
+                val parts=line.split('\t');val frequency=parts.getOrNull(1)?.toFloatOrNull()
+                if(frequency==null)null else LexiconWord(parts[0],frequency)
+            }.toList()
+        }
+        lexicon=words;wordAdvisor=WordSuggestions(words);wordsTag=tag
+    }
+    private fun loadGlide(language: InputLanguage): GlideDecoder? {
+        if(language.glideTag==null)return null
+        loadWords(language)
+        if(glideLanguage?.glideTag==language.glideTag && glideLanguage?.letterRows==language.letterRows)return glideDecoder
+        return GlideDecoder(language,lexicon).also { glideLanguage=language;glideDecoder=it }
+    }
+    private fun handleGlide(stroke: List<StrokePoint>) {
+        if(!preferences.glide || !session.policy.smartTyping || preferences.language.glideTag==null)return
+        val language=preferences.language;val field=generation;val token=++conversionRequest
+        val uppercase=session.shifted;val locked=session.capsLock
+        scope.launch {
+            val result=withContext(worker) { runCatching { loadGlide(language)?.decode(stroke).orEmpty() }.getOrDefault(emptyList()) }
+            if(token!=conversionRequest || field!=generation || language!=preferences.language || !session.policy.smartTyping)return@launch
+            if(result.isEmpty()) { Toast.makeText(this@LumaInputMethodService,"Chưa nhận ra từ. Hãy vuốt lại hoặc chạm phím.",Toast.LENGTH_SHORT).show();return@launch }
+            val words=result.map { if(locked)it.uppercase() else if(uppercase)it.replaceFirstChar { c -> c.titlecase() } else it }
+            // A new gesture accepts the previous word and starts another word.
+            session.finish()
+            val before=currentInputConnection?.getTextBeforeCursor(1,0)?.toString().orEmpty()
+            if(before.isNotEmpty() && !before.last().isWhitespace())session.insertLiteral(" ")
+            session.offerWord(words.first());candidates=words;candidateKind="glide"
+            keyboard?.setCandidates(words);updateUi()
+        }
+    }
+    private fun handleConversionKey(key: String): Boolean {
+        val isPinyin=preferences.language==InputLanguage.CHINESE_PINYIN
+        if(key.length==1 && (key[0].lowercaseChar() in 'a'..'z' || key=="'")) {
+            if(conversionRaw.length>=if(isPinyin)39 else 64) { session.finish();clearConversion() }
+            conversionRaw.append(key.lowercase());refreshConversion();return true
+        }
+        if(key=="DELETE" && conversionRaw.isNotEmpty()) {
+            conversionRaw.deleteCharAt(conversionRaw.lastIndex);refreshConversion();return true
+        }
+        if(key=="SPACE" && conversionRaw.isNotEmpty()) {
+            val shortcut=matchingPersonal().firstOrNull { it.shortcut.isNotBlank() && it.shortcut==conversionRaw.toString() }
+            if(shortcut!=null) { session.offerWord(shortcut.word);session.finish();clearConversion();return true }
+            if(isPinyin && pinyinCandidates.isNotEmpty())selectCandidate(0)
+            else { if(!isPinyin)session.offerWord(KanaComposer.render(conversionRaw.toString(),preferences.language==InputLanguage.JAPANESE_KATAKANA,true));session.finish();clearConversion() }
+            return true
+        }
+        if(key=="RETURN" && conversionRaw.isNotEmpty()) {
+            if(!isPinyin)session.offerWord(KanaComposer.render(conversionRaw.toString(),preferences.language==InputLanguage.JAPANESE_KATAKANA,true))
+            session.enter();clearConversion();return true
+        }
+        if(key=="SHIFT")return false
+        if(conversionRaw.isNotEmpty()) { session.finish();clearConversion() }
+        return false
+    }
+    private fun refreshConversion() {
+        val raw=conversionRaw.toString();val language=preferences.language
+        val token=++conversionRequest;val field=generation
+        if(raw.isEmpty()) { session.offerWord("");clearConversion();return }
+        if(language.kana) {
+            session.offerWord(KanaComposer.render(raw,language==InputLanguage.JAPANESE_KATAKANA))
+            candidates=listOf(KanaComposer.render(raw,false,true),KanaComposer.render(raw,true,true),raw).distinct()
+            candidateKind="kana";keyboard?.setCandidates(candidates,raw);return
+        }
+        session.offerWord(raw);pinyinCandidates=emptyList();candidates=emptyList();candidateKind="pinyin";keyboard?.setCandidates(emptyList(),raw)
+        scope.launch {
+            val result=withContext(worker) {
+                runCatching {
+                    val decoder=pinyin ?: PinyinDecoder().also { pinyin=it }
+                    if(decoder.initialize(this@LumaInputMethodService))decoder.search(raw)else emptyList()
+                }.getOrDefault(emptyList())
+            }
+            if(token!=conversionRequest || field!=generation || raw!=conversionRaw.toString() || language!=preferences.language)return@launch
+            pinyinCandidates=result;candidates=result.map { it.text };keyboard?.setCandidates(candidates,raw);updateUi()
+        }
+    }
+    private fun selectCandidate(index: Int) {
+        val word=candidates.getOrNull(index) ?: return
+        if(!session.policy.compose)return
+        if(candidateKind=="clipboard") { clipChoices.getOrNull(index)?.let { pasteClip(it.entry,it.value) };clearConversion();updateUi();return }
+        if(candidateKind=="typing") { session.offerWord(word);session.type(" ");clearConversion();requestAdvice();updateUi();return }
+        if(candidateKind=="glide") { conversionRequest++;session.offerWord(word);updateUi();return }
+        if(candidateKind=="kana") { session.offerWord(word);session.finish();clearConversion();updateUi();return }
+        if(candidateKind!="pinyin")return
+        val candidate=pinyinCandidates.getOrNull(index) ?: return
+        val token=++conversionRequest;val field=generation;val raw=conversionRaw.toString()
+        selectingPinyin=true
+        scope.launch {
+            val chosen=withContext(worker) { runCatching { pinyin?.choose(candidate.id) }.getOrNull() }
+            if(token!=conversionRequest || field!=generation || raw!=conversionRaw.toString())return@launch
+            val follow=queuedKeys.toList()
+            if(chosen!=null && chosen.first.isNotEmpty())session.offerWord(chosen.first)
+            session.finish();clearConversion()
+            if(chosen!=null && chosen.second.isNotEmpty()) { conversionRaw.append(chosen.second);refreshConversion() }
+            updateUi()
+            follow.forEach(::handleKey)
+        }
+    }
+    private fun updateUi() {
+        val tick=ImePerformance.beginKey()
+        try { applyUi() } finally { ImePerformance.endSection(1,tick) }
+    }
+    private fun applyUi() {
+        captureAllowed=isInputViewShown && !session.policy.noLearning && preferences.options.clipboardEnabled
+        keyboard?.updateState(if(session.policy.noLearning) preferences.copy(recentEmoji=emptyList()) else preferences,session.policy,session.shifted,session.capsLock)
+        val dark=preferences.theme==KeyboardTheme.DARK || (preferences.theme==KeyboardTheme.SYSTEM && resources.configuration.uiMode and 0x30==0x20)
+        if(appliedDark!=dark)rootView?.setBackgroundColor(keyboard?.surfaceColor ?: if(dark) Color.rgb(51,51,51)else Color.rgb(213,215,223))
+        inkPanel?.setPalette(dark)
+        clipPanel?.palette(dark)
+        voice?.view?.palette(dark)
+        if(appliedDark!=dark)window?.window?.let { w ->
+            val isDark=preferences.theme==KeyboardTheme.DARK || (preferences.theme==KeyboardTheme.SYSTEM && resources.configuration.uiMode and 0x30==0x20)
+            @Suppress("DEPRECATION")
+            w.navigationBarColor=keyboard?.surfaceColor ?: if(isDark) Color.rgb(51,51,51) else Color.rgb(213,215,223)
+            @Suppress("DEPRECATION")
+            w.decorView.systemUiVisibility=if(isDark) 0 else View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
+        }
+        appliedDark=dark
+    }
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        showLetters()
+        super.onConfigurationChanged(newConfig)
+        keyboard?.requestLayout();updateUi()
+    }
+    private fun feedback() {
+        if(preferences.sound) getSystemService(AudioManager::class.java).playSoundEffect(AudioManager.FX_KEY_CLICK,preferences.options.soundVolume/100f)
+        if(preferences.haptics) {
+            @Suppress("DEPRECATION") val vibrator=getSystemService(VIBRATOR_SERVICE) as Vibrator
+            if(vibrator.hasVibrator()) vibrator.vibrate(VibrationEffect.createOneShot(8,if(vibrator.hasAmplitudeControl()) preferences.hapticStrength*255/100 else VibrationEffect.DEFAULT_AMPLITUDE))
+        }
+    }
+    override fun onDestroy() { captureAllowed=false;voice?.close();voice=null;if(::clipboardMonitor.isInitialized)clipboardMonitor.close();scope.cancel();handwriting?.close();worker.close();keyboard=null;inkPanel=null;clipPanel=null;rootView=null;super.onDestroy() }
+}

@@ -1,0 +1,6 @@
+<resources>
+    <!-- Luma renders both palettes itself. OEM Force Dark must not recolor custom icons. -->
+    <style name="AppTheme" parent="AppThemeBase">
+        <item name="android:forceDarkAllowed">false</item>
+    </style>
+</resources>

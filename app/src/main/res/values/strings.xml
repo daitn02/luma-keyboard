@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Luma Keyboard</string>
+    <string name="subtype_vi">Tiếng Việt</string>
+    <string name="subtype_en">English</string>
+</resources>
