@@ -81,7 +81,9 @@ class IosKeyboardView(context: Context) : View(context) {
     private var boardWidth = 0f
     private var referenceWidth=0
     private var hovered = -1
-    private val iconKeys=setOf("SHIFT","DELETE","RETURN","EMOJI","LANG","SETTINGS","CATEGORY_PREV","CATEGORY_NEXT","PAGE_PREV","PAGE_NEXT","CLOSE_SEARCH","HANDWRITING","CLIPBOARD","VOICE")
+    var translationMode=false
+        set(value){if(field!=value){field=value;rebuild();requestLayout();invalidate()}}
+    private val iconKeys=setOf("SHIFT","DELETE","RETURN","EMOJI","LANG","SETTINGS","CATEGORY_PREV","CATEGORY_NEXT","PAGE_PREV","PAGE_NEXT","CLOSE_SEARCH","HANDWRITING","CLIPBOARD","VOICE","TRANSLATE")
     private val dp = resources.displayMetrics.density
     private val referenceScale get() = if(resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE || referenceWidth==0) 1f else (min(referenceWidth.toFloat(),450*dp)/(375*dp)).coerceIn(.9f,1.2f)
     private val unit get() = dp*referenceScale
@@ -95,12 +97,13 @@ class IosKeyboardView(context: Context) : View(context) {
     private val specialColor get() = if(dark) Color.rgb(79,79,79) else Color.rgb(232,234,240)
     private val keyColor get() = if(dark) Color.rgb(115,115,115) else Color.rgb(250,250,252)
     val surfaceColor get() = backgroundColor
-    private val conversionStrip get() = mode==LayoutMode.LETTERS && !searching && policy.compose && (preferences.language.kana || preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN || preferences.options.suggestionStrip)
+    private val conversionStrip get() = mode==LayoutMode.LETTERS && !searching && policy.compose && (preferences.language.kana || preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN || preferences.options.suggestionStrip && (!translationMode || candidates.isNotEmpty()))
     private val landscape get() = resources.configuration.orientation==Configuration.ORIENTATION_LANDSCAPE
     private val topHeight get() = if(mode==LayoutMode.EMOJI)(48f*dp+categoryHeight)else if(searching)48f*dp else (if(conversionStrip) if(landscape)32f else 42f else 0f)*unit
     private val rowHeight get() = effectiveRowHeight * unit
-    private val effectiveRowHeight get() = if(landscape) min(preferences.rowHeight*2/3,40) else preferences.rowHeight
-    private val footerHeight get() = (if(landscape) 30f else 66f) * unit
+    private var measuredRowLimit=Float.MAX_VALUE
+    private val effectiveRowHeight get() = min((if(landscape)preferences.landscapeRowHeight.coerceIn(28,48) else preferences.rowHeight.coerceIn(42,76)).toFloat(),measuredRowLimit)
+    private val footerHeight get() = (if(landscape) 30f else if(translationMode)42f else 66f) * unit
     private val emojiColumns get() = (8f*100/preferences.options.emojiSize).roundToInt().coerceIn(5,10)
     private val emojiCapacity get() = emojiColumns*4
     private val alphabetOffset get() = if(mode==LayoutMode.LETTERS && KeyboardLayout.numberRow(policy,preferences))rowHeight else 0f
@@ -118,7 +121,7 @@ class IosKeyboardView(context: Context) : View(context) {
         if(!configChanged && prefs==preferences && editor==policy && shift==shifted && locked==capsLock)return
         renderConfiguration=configuration
         if(configChanged || prefs!=preferences || editor!=policy)bodyCache?.invalidate()
-        val resize = prefs.rowHeight != preferences.rowHeight || prefs.oneHand != preferences.oneHand || prefs.options!=preferences.options
+        val resize = prefs.rowHeight != preferences.rowHeight || prefs.landscapeRowHeight!=preferences.landscapeRowHeight || prefs.verticalGap!=preferences.verticalGap || prefs.keyScale!=preferences.keyScale || prefs.oneHand != preferences.oneHand || prefs.options!=preferences.options
         val policyChanged = policy != editor
         val languageChanged = prefs.language != preferences.language
         val glideChanged = prefs.glide != preferences.glide
@@ -136,7 +139,9 @@ class IosKeyboardView(context: Context) : View(context) {
     }
     fun setCandidates(words: List<String>,raw: String="",ids: List<String> = words) {
         if(words==candidates && raw==preedit && ids==candidateIds)return
+        val hadStrip=conversionStrip
         candidates=words;candidateIds=ids;preedit=raw;candidatePage=0
+        if(hadStrip!=conversionStrip){rebuild();requestLayout();invalidate();return}
         if(conversionStrip) {
             // Candidate changes leave letter geometry intact, including pointers already held down.
             val held=presses.values.map {it to keys.getOrNull(it.index)?.value}
@@ -167,6 +172,12 @@ class IosKeyboardView(context: Context) : View(context) {
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         referenceWidth=MeasureSpec.getSize(widthMeasureSpec)
         val rows = if(mode==LayoutMode.EMOJI)4 else KeyboardLayout.rows(mode,policy,preferences.language,preferences).size
+        val count=rows+if(searching)1 else 0
+        val screenLimit=resources.configuration.screenHeightDp*dp*(if(landscape).72f else .62f)
+        val parentLimit=if(MeasureSpec.getMode(heightMeasureSpec)==MeasureSpec.UNSPECIFIED)screenLimit else min(MeasureSpec.getSize(heightMeasureSpec).toFloat(),screenLimit)
+        val previous=rowHeight
+        measuredRowLimit=((parentLimit-topHeight-footerHeight)/count/unit).coerceAtLeast(20f)
+        if(previous!=rowHeight && width>0)rebuild()
         val extra = if(searching) rowHeight else 0f
         val wanted = (topHeight + rows * rowHeight + footerHeight + extra).roundToInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),resolveSize(wanted,heightMeasureSpec))
@@ -219,16 +230,28 @@ class IosKeyboardView(context: Context) : View(context) {
             var left=boardLeft+inset
             specs.forEach { spec ->
                 val keyWidth=available*spec.weight/total
-                val label=if(spec.value=="SPACE") if(searching) "tìm emoji" else "space" else spec.label
+                val label=if(spec.value=="SPACE") if(searching) "tìm emoji" else preferences.language.spaceLabel else spec.label
                 if(spec.value!="EMPTY") add(spec.value,label,left,offset+row*rowHeight,keyWidth,rowHeight,spec.value in setOf("SHIFT","DELETE","RETURN","MODE","SYMBOLS","EMOJI"))
                 left+=keyWidth
             }
         }
         val bottom=offset+layoutRows.size*rowHeight
-        if(!searching && !policy.password && !policy.numeric && preferences.options.languageKey) add("LANG","Đổi ngôn ngữ",boardLeft+16*unit,bottom,48*unit,footerHeight,true)
-        if(!searching && policy.compose && preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN) add("HANDWRITING","Viết tay chữ Hán",boardLeft+boardWidth-64*unit,bottom,48*unit,footerHeight,true)
-        if(!searching && !policy.noLearning && !policy.numeric && preferences.options.clipboardEnabled)add("CLIPBOARD","Bảng nhớ tạm",boardLeft+boardWidth/2-24*unit,bottom,48*unit,footerHeight,true)
-        if(!searching && policy.compose && !policy.noLearning && preferences.options.voiceEnabled)add("VOICE","Nhập bằng giọng nói",boardLeft+boardWidth-(if(preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN)112 else 64)*unit,bottom,48*unit,footerHeight,true)
+        if(!searching) {
+            val tools=buildList {
+                if(!policy.password && !policy.numeric && preferences.options.languageKey)add("LANG" to "Đổi ngôn ngữ")
+                if(translationMode)add("CLOSE_TRANSLATION" to "ABC")
+                else {
+                    if(policy.compose && !policy.noLearning)add("TRANSLATE" to "Dịch văn bản")
+                    if(!policy.noLearning && !policy.numeric && preferences.options.clipboardEnabled)add("CLIPBOARD" to "Bảng nhớ tạm")
+                    if(policy.compose && preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN)add("HANDWRITING" to "Viết tay chữ Hán")
+                    if(policy.compose && !policy.noLearning && preferences.options.voiceEnabled)add("VOICE" to "Nhập bằng giọng nói")
+                }
+            }
+            tools.forEachIndexed {i,(value,label)->
+                val x=if(tools.size==1)boardWidth/2-24*unit else 16*unit+i*(boardWidth-80*unit)/(tools.size-1)
+                add(value,label,boardLeft+x,bottom,48*unit,footerHeight,true)
+            }
+        }
         if(searching) add("ABC","ABC",boardLeft,bottom,48*dp,footerHeight,true)
         if(mode==LayoutMode.LETTERS && !searching)touchDecoder=TouchDecoder(keys.mapNotNull {key -> key.value.singleOrNull()?.takeIf {it.isLetter()}?.let {TouchKey(it,key.bounds.left,key.bounds.top,key.bounds.right,key.bounds.bottom)} })
         ensurePressCapacity()
@@ -317,8 +340,8 @@ class IosKeyboardView(context: Context) : View(context) {
         }
         if(!footer && !emoji && !header) {
             val gap=3f*unit
-            val extra=(100-preferences.keyScale)*.08f*unit
-            rect.set(key.bounds); rect.inset(max(dp,gap+extra),6*unit)
+            val extra=(100-preferences.keyScale.coerceIn(70,115))*.08f*unit
+            rect.set(key.bounds); rect.inset(min(key.bounds.width()*.25f,max(dp,gap+extra)),min(key.bounds.height()*.22f,preferences.verticalGap.coerceIn(2,12)*unit))
             paint.color=Color.argb(if(dark) 105 else 65,0,0,0)
             val shadowOffset=max(1f,unit*.45f)
             if(shadow)canvas.drawRoundRect(rect.left,rect.top+shadowOffset,rect.right,rect.bottom+shadowOffset,5*unit,5*unit,paint)
@@ -333,7 +356,7 @@ class IosKeyboardView(context: Context) : View(context) {
         canvas.save();if(header)canvas.clipRect(key.bounds.left+4*unit,key.bounds.top,key.bounds.right-4*unit,key.bounds.bottom)
         if(key.value=="RETURN" && (policy.actionLabel=="search" || searching)) icon(canvas,"SEARCH",key.bounds.centerX(),key.bounds.centerY(),Color.WHITE)
         else if(icon) icon(canvas,key.value,key.bounds.centerX(),key.bounds.centerY(),labelColor)
-        else text(canvas,label,key.bounds.centerX(),key.bounds.centerY(),when { emoji->29f; key.value.startsWith("CANDIDATE:")->18f; key.value.length==1->22.5f; else->15f },labelColor)
+        else text(canvas,label,key.bounds.centerX(),key.bounds.centerY(),when { emoji->29f; key.value.startsWith("CANDIDATE:")->18f; key.value.length==1->22.5f; else->15f },labelColor,key.bounds.width()-6*dp,key.bounds.height()*.72f)
         canvas.restore()
         if(mode==LayoutMode.LETTERS && !header && (preferences.options.longPressSymbols || preferences.options.flickSymbols)) {
             KeyboardLayout.symbolFor(key.value)?.let { text(canvas,it,key.bounds.right-10*unit,key.bounds.top+10*unit,9f,foregroundColor) }
@@ -346,9 +369,12 @@ class IosKeyboardView(context: Context) : View(context) {
         text(canvas,label,(bounds.left+38*dp+bounds.right-8*dp)/2,bounds.centerY(),15f,foregroundColor)
         canvas.restore()
     }
-    private fun text(c: Canvas,s: String,x: Float,y: Float,size: Float,color: Int) {
+    private fun text(c: Canvas,s: String,x: Float,y: Float,size: Float,color: Int,maxWidth: Float=Float.MAX_VALUE,maxHeight: Float=Float.MAX_VALUE) {
         paint.style=Paint.Style.FILL; paint.color=color; paint.textAlign=Paint.Align.CENTER
-        val pixels=size*frameUnit*frameFontScale*(if(size==29f)preferences.options.emojiSize/100f else 1f)
+        var pixels=min(maxHeight,size*frameUnit*frameFontScale*(if(size==29f)preferences.options.emojiSize/100f else 1f))
+        paint.textSize=pixels
+        val width=paint.measureText(s)
+        if(width>maxWidth && width>0)pixels*=maxWidth.coerceAtLeast(1f)/width
         if(pixels!=lastTextSize){paint.textSize=pixels;lastTextSize=pixels;lastTextOffset=-(paint.ascent()+paint.descent())/2}
         c.drawText(s,x,y+lastTextOffset,paint)
     }
@@ -367,6 +393,7 @@ class IosKeyboardView(context: Context) : View(context) {
             "HANDWRITING" -> { iconPath.moveTo(-8f,5f);iconPath.lineTo(4f,-9f);iconPath.lineTo(10f,-3f);iconPath.lineTo(-3f,10f);iconPath.lineTo(-10f,12f);iconPath.close();c.drawPath(iconPath,paint);c.drawLine(2f,-7f,8f,-1f,paint) }
             "CLIPBOARD" -> { c.drawRoundRect(-9f,-10f,9f,12f,2f,2f,paint);c.drawRoundRect(-4f,-13f,4f,-7f,1f,1f,paint);c.drawLine(-5f,0f,5f,0f,paint);c.drawLine(-5f,5f,5f,5f,paint) }
             "VOICE" -> { c.drawRoundRect(-4f,-13f,4f,3f,4f,4f,paint);c.drawArc(-8f,-5f,8f,8f,0f,180f,false,paint);c.drawLine(0f,8f,0f,13f,paint);c.drawLine(-5f,13f,5f,13f,paint) }
+            "TRANSLATE" -> { c.drawLine(-12f,-10f,2f,-10f,paint);c.drawLine(-5f,-14f,-5f,-10f,paint);c.drawLine(-1f,-10f,-9f,2f,paint);c.drawLine(-10f,-7f,0f,2f,paint);c.drawLine(0f,12f,7f,-5f,paint);c.drawLine(7f,-5f,14f,12f,paint);c.drawLine(3f,6f,11f,6f,paint) }
             "EMOJI" -> { c.drawCircle(0f,0f,11f,paint);c.drawArc(-6f,-3f,6f,7f,10f,160f,false,paint);paint.style=Paint.Style.FILL;c.drawCircle(-4f,-3f,1.2f,paint);c.drawCircle(4f,-3f,1.2f,paint) }
             "LANG" -> { c.drawCircle(0f,0f,11f,paint);c.drawOval(-5f,-11f,5f,11f,paint);c.drawLine(-11f,0f,11f,0f,paint);c.drawLine(-9f,-5f,9f,-5f,paint);c.drawLine(-9f,5f,9f,5f,paint) }
             "SETTINGS" -> { c.drawCircle(0f,0f,8f,paint);c.drawCircle(0f,0f,3f,paint);for(i in 0..7) { c.save();c.rotate(i*45f);c.drawLine(0f,-8f,0f,-12f,paint);c.restore() } }

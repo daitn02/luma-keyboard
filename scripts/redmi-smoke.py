@@ -1,11 +1,16 @@
 """Physical-tap smoke checks for the connected 1280x2772 Redmi, using only Luma's debug editor."""
+import argparse
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial",required=True,help="ADB serial of the test device")
+parser.add_argument("--adb",default="adb",help="ADB executable (default: adb on PATH)")
+device_options=parser.parse_args()
 from pathlib import Path
 import json,re,subprocess,time,sys,shlex,xml.etree.ElementTree as ET
 sys.stdout.reconfigure(encoding="utf-8")
 
 ROOT=Path(__file__).resolve().parents[1]
-ADB=r"C:\DevTools\android-sdk\platform-tools\adb.exe"
-SERIAL="7e34b69b"
+ADB=device_options.adb
+SERIAL=device_options.serial
 results=[]
 mode="letters"
 UNIT=1280/375

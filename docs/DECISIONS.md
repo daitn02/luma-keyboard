@@ -42,3 +42,9 @@
 - Flick-down giữ corridor dọc trước24dp; glide trước đó bắt ở18dp và tranh thao tác. Test dùng chuỗiMOVE nhỏ, không chỉ nhảy mộtMOVE qua ngưỡng.
 
 - Kiểm tra tiếp sau mở khóa: ForceDark tắt ởIMEroot/AppTheme29+,8glyphchecks fixture/product sáng-tối đạt; frameprofile446frames/jank14.57%/p9515ms còn biến động so lượt7.94%. Không gọi tối ưu đã đạt chỉ dựa số đo tổng editor+IME.
+
+## User yêu cầu học thói quen (2026-12-05)
+Được phép triển khai automatic personalization sau khi opt-in, chỉ trên máy; không dùng cloud/federated uploads. Có tắt/xóa riêng dữ liệu học, bỏ qua trường riêng tư và NO_SUGGESTIONS, không thu clipboard/voice/câu thô. Không đổi quyền riêng tư âm thanh/nét viết. Ưu tiên sửa engine Vietnamese trước rồi triển khai lát học→xếp hạng→xóa có test.
+
+##2026-12-05 — Dịch trên máy và bảng gọn0.5.1
+User yêu cầu dịch nhưGboard, rồi yêu cầu thu gọn layout. Chọn MLKitTranslation17.0.3 sau kiểmtra officialdocs/terms/attribution, model tải explicit WiFi/current; không cloud API/text upload/history. SeparateEditableInputConnection/InputSession cho nguồn; resultversion+editorgenerationguard, chỉInsert/Returncommit. UI hai hàng gọn, không dành khoảngtrống kếtquả, Chèn/Tải/Hủy chungtoolbar, preview28dpcóofficialbadge và mở rộng khi chạm. Không giữdraft qua app tạo fieldmới. User không yêu cầu publish bản mới; chỉ build/ký/cài release cùng khóa.

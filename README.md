@@ -2,7 +2,7 @@
 
 Bàn phím Android cá nhân lấy cảm hứng từ trải nghiệm iPhone, triển khai bằng Kotlin, Custom View cho IME và Compose cho cài đặt. Không sử dụng mã nguồn, font hoặc hình emoji độc quyền của Apple.
 
-Phiên bản hiện tại: **0.4.1**. Đây là mã nguồn của bản release cá nhân đã cài và kiểm tra trên OPPO. Chưa tương đương toàn bộ tính năng hoặc chất lượng Gboard/iOS.
+Phiên bản mã nguồn: **0.5.1** (bộ gõ, học cục bộ, kích thước và bảng dịch gọn; đã cài release trên Redmi và OPPO). GitHub Releases vẫn giữ APK0.4.1 theo yêu cầu; lần cập nhật này chỉ đẩy source, không tạo Release mới. Chưa tương đương toàn bộ tính năng hoặc chất lượng Gboard/iOS.
 
 ## Tải bản cài
 
@@ -69,3 +69,10 @@ Mã ứng dụng do dự án viết chưa được chọn giấy phép mã ngu�
 ## Thiết kế
 
 [Kiến trúc](docs/systems/architecture.md) · [Chạm thông minh/sửa dấu](docs/systems/smart-touch.md) · [Nhập liệu nâng cao](docs/systems/advanced-input.md) · [Tham khảo giao diện](docs/systems/ios-reference.md)
+
+## Dịch và cá nhân hóa0.5.1
+Dịch trong IME dùng [Google Translate](https://translate.google.com) qua [ML Kit on-device Translation](https://developers.google.com/ml-kit/language/translation). Tải gói theo thao tác rõ ràng (~30MB/ngôn ngữ), sau đó xử lý trên máy, không gửi câu nguồn/kết quả lên máy chủ hoặc lưu lịch sử. SDK gửi metrics và có thể cập nhật model theo [điều khoản ML Kit](https://developers.google.com/ml-kit/terms). Attribution chính thức từ bộ badge Google, giữ nguyên bitmap, chỉ dùng cạnh kết quả dịch; tài sản không thuộc giấy phép mã nguồn Luma. Bản dịch phù hợp giao tiếp thông thường, cần xem lại trước khi chèn.
+
+Học từ/cặp từ opt-in, chỉ lưu đếm có giới hạn trên máy và có xóa; không câu thô/app/người nhận, không password/incognito/email/URL/NO_SUGGESTIONS/số/paste/voice. Không có federated upload. Chiều cao dọc-ngang riêng, mặt phím/khe hàng/cỡ chữ, xem trước và reset. Phím cách dùng nhãn theo ngôn ngữ.
+
+Các script kiểm thử `scripts/redmi-*.py` yêu cầu `--serial <serial>` và nhận `--adb <đường-dẫn-adb>` (mặc định dùng `adb` trên PATH). Ví dụ: `python scripts/redmi-smoke.py --serial <serial> --adb C:/DevTools/android-sdk/platform-tools/adb.exe`. Đây là helper lịch sử cho debug fixture, không dùng để thay bản release trên điện thoại cá nhân.

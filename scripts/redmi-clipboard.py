@@ -1,9 +1,14 @@
 """Clipboard paste using synthetic app-local entries; does not read/replace the system clipboard."""
+import argparse
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial",required=True,help="ADB serial of the test device")
+parser.add_argument("--adb",default="adb",help="ADB executable (default: adb on PATH)")
+device_options=parser.parse_args()
 import subprocess,time,json,base64,uuid,xml.etree.ElementTree as ET
 from pathlib import Path
-ADB=r"C:\DevTools\android-sdk\platform-tools\adb.exe";ROOT=Path(__file__).resolve().parents[1];R=[]
+ADB=device_options.adb;ROOT=Path(__file__).resolve().parents[1];R=[]
 seed="LumaClip"+uuid.uuid4().hex[:8]
-def adb(*a):return subprocess.run([ADB,"-s","7e34b69b",*map(str,a)],capture_output=True,check=True,encoding="utf-8",timeout=25).stdout
+def adb(*a):return subprocess.run([ADB,"-s",device_options.serial,*map(str,a)],capture_output=True,check=True,encoding="utf-8",timeout=25).stdout
 def tap(x,y):adb("shell","input","tap",round(x),round(y))
 def text():
     adb("shell","uiautomator","dump","--compressed","/data/local/tmp/luma-clip.xml")

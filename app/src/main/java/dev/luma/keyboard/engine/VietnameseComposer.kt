@@ -80,25 +80,26 @@ class VietnameseComposer {
                 fun change(index: Int, from: Char, to: Char, escaped: Char = key) {
                     if (index < 0) return
                     val ch = word[index]
-                    if (ch.lowercaseChar() == from) {
-                        word.setCharAt(index, matchCase(ch, to)); consumed = true
-                    } else if (ch.lowercaseChar() == to) {
+                    if (ch.lowercaseChar() == to) {
                         word.setCharAt(index, matchCase(ch, from)); word.append(escaped); consumed = true
+                    } else if (base(ch) == from) {
+                        // Swap shapes within the same vowel family, retaining the separately stored tone.
+                        word.setCharAt(index, matchCase(ch, to)); consumed = true
                     }
                 }
                 if (language == InputLanguage.TELEX) {
                     when(lower) {
-                        'd' -> if (word.isNotEmpty()) change(word.lastIndex, 'd', 'đ')
+                        'd' -> change(word.indexOfLast { base(it)=='d' }, 'd', 'đ')
                         'a', 'e', 'o' -> {
                             val index = word.indexOfLast { base(it) == lower }
-                            // Allow modifiers after a final consonant, but never across another vowel.
-                            if (index >= 0 && word.substring(index + 1).none { vowel(it) })
+                            // A deferred modifier may cross the glide in âu/ây/êu/ôi (yeue → yêu).
+                            if (index >= 0 && canApplyCircumflex(word,index,lower))
                                 change(index, lower, when(lower) { 'a' -> 'â'; 'e' -> 'ê'; else -> 'ô' })
                         }
                         'w' -> {
-                            val end = word.indexOfLast { vowel(it) }
+                            val end = hornTarget(word)
                             if (end >= 1 && base(word[end]) == 'o' && base(word[end - 1]) == 'u' && !(end >= 2 && word[end - 2].lowercaseChar() == 'q')) {
-                                val revert = word[end].lowercaseChar() == 'ơ'
+                                val revert = word[end-1].lowercaseChar() == 'ư' && word[end].lowercaseChar() == 'ơ'
                                 word.setCharAt(end - 1, matchCase(word[end - 1], if (revert) 'u' else 'ư'))
                                 word.setCharAt(end, matchCase(word[end], if (revert) 'o' else 'ơ'))
                                 if (revert) word.append(key)
@@ -112,12 +113,12 @@ class VietnameseComposer {
                     when(key) {
                         '6' -> {
                             val end = word.indexOfLast { base(it) in "aeo" }
-                            if (end >= 0) change(end, base(word[end]), when(base(word[end])) { 'a' -> 'â'; 'e' -> 'ê'; else -> 'ô' })
+                            if (end >= 0 && canApplyCircumflex(word,end,base(word[end]))) change(end, base(word[end]), when(base(word[end])) { 'a' -> 'â'; 'e' -> 'ê'; else -> 'ô' })
                         }
                         '7' -> {
-                            val end = word.indexOfLast { base(it) in "uo" }
+                            val end = hornTarget(word,false)
                             if (end >= 1 && base(word[end]) == 'o' && base(word[end - 1]) == 'u' && !(end >= 2 && word[end - 2].lowercaseChar() == 'q')) {
-                                val revert = word[end].lowercaseChar() == 'ơ'
+                                val revert = word[end-1].lowercaseChar() == 'ư' && word[end].lowercaseChar() == 'ơ'
                                 word.setCharAt(end - 1, matchCase(word[end - 1], if (revert) 'u' else 'ư'))
                                 word.setCharAt(end, matchCase(word[end], if (revert) 'o' else 'ơ'))
                                 if (revert) word.append(key)
@@ -142,7 +143,13 @@ class VietnameseComposer {
         }
 
         private fun toneTarget(word: String): Int {
-            var indices = word.indices.filter { vowel(word[it]) }
+            // Repeated final vowels elongate the same syllable: lội + iii must keep its tone on ô.
+            var end=word.lastIndex
+            if(end>=0 && vowel(word[end])) {
+                val last=word[end].lowercaseChar()
+                while(end>0 && word[end-1].lowercaseChar()==last)end--
+            }
+            var indices = (0..end).filter { vowel(word[it]) }
             if (indices.size > 1) {
                 indices = indices.filterNot { (it > 0 && base(word[it]) == 'u' && word[it - 1].lowercaseChar() == 'q') ||
                     (it == 1 && base(word[it]) == 'i' && word[0].lowercaseChar() == 'g') }
@@ -151,7 +158,49 @@ class VietnameseComposer {
             indices.lastOrNull { word[it].lowercaseChar() in "êơ" }?.let { return it }
             if (indices.size == 1) return indices[0]
             if (indices.size >= 3) return indices[indices.size - 2]
-            return if (indices.last() < word.lastIndex) indices.last() else indices.first()
+            return if (indices.last() < end) indices.last() else indices.first()
+        }
+
+        private fun canApplyCircumflex(word: CharSequence,index: Int,key: Char): Boolean {
+            val following=followingVowel(word,index) ?: return false
+            return following=='\u0000' || when(key) {
+                'a' -> following=='u' || following=='y'
+                'e' -> following=='u'
+                'o' -> following=='i'
+                else -> false
+            }
+        }
+
+        /** Null means more than one following vowel; NUL means no following vowel. */
+        private fun followingVowel(word: CharSequence,index: Int): Char? {
+            var found='\u0000'
+            for(i in index+1 until word.length)if(vowel(word[i])) {
+                if(found!='\u0000')return null
+                found=word[i].lowercaseChar()
+            }
+            return found
+        }
+
+        private fun hornTarget(word: CharSequence,allowBreve: Boolean=true): Int {
+            // The horn can be entered after the final glide: nguoiwf/huouw → người/hươu.
+            for(i in word.length-1 downTo 1)if(base(word[i])=='o' && base(word[i-1])=='u' &&
+                !(i>=2 && word[i-2].lowercaseChar()=='q')) {
+                val following=followingVowel(word,i)
+                if(following=='\u0000' || following=='i' || following=='u')return i
+            }
+            // ưu is formed on the first u, rather than turning uu into uư.
+            for(i in word.length-2 downTo 0)if(base(word[i])=='u' && word[i+1].lowercaseChar()=='u' &&
+                followingVowel(word,i)=='u' && !(i>0 && word[i-1].lowercaseChar()=='q'))return i
+            for(i in word.length-1 downTo 0) {
+                val following=followingVowel(word,i) ?: continue
+                when(base(word[i])) {
+                    'a' -> if(allowBreve && following=='\u0000')return i
+                    'o' -> if(following=='\u0000' || following=='i')return i
+                    'u' -> if((following=='\u0000' || following=='i') &&
+                        !(following!='\u0000' && i>0 && word[i-1].lowercaseChar()=='q'))return i
+                }
+            }
+            return -1
         }
     }
 }

@@ -1,10 +1,15 @@
 """Preference behavior on the user's Redmi. Only Luma's debug editor, restores default options."""
+import argparse
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial",required=True,help="ADB serial of the test device")
+parser.add_argument("--adb",default="adb",help="ADB executable (default: adb on PATH)")
+device_options=parser.parse_args()
 import subprocess,time,json,base64,xml.etree.ElementTree as ET
 from pathlib import Path
-ADB=r"C:\DevTools\android-sdk\platform-tools\adb.exe"
+ADB=device_options.adb
 ROOT=Path(__file__).resolve().parents[1]
 R=[];U=1280/375;ROW=54*U;Y=2772-66*U-3.5*ROW;SPACE=2772-66*U-.5*ROW
-def adb(*args):return subprocess.run([ADB,"-s","7e34b69b",*map(str,args)],capture_output=True,encoding="utf-8",check=True,timeout=25).stdout
+def adb(*args):return subprocess.run([ADB,"-s",device_options.serial,*map(str,args)],capture_output=True,encoding="utf-8",check=True,timeout=25).stdout
 def tap(x,y):adb("shell","input","tap",round(x),round(y))
 def fresh(options,kind=131073):
     encoded=base64.b64encode(json.dumps(options).encode()).decode()

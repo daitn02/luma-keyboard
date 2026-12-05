@@ -1,8 +1,13 @@
 """Synthetic image handoff and native offline decoder. Never opens microphone/real clipboard."""
+import argparse
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial",required=True,help="ADB serial of the test device")
+parser.add_argument("--adb",default="adb",help="ADB executable (default: adb on PATH)")
+device_options=parser.parse_args()
 import subprocess,time,json,base64,xml.etree.ElementTree as ET
 from pathlib import Path
-ADB=r"C:\DevTools\android-sdk\platform-tools\adb.exe";ROOT=Path(__file__).resolve().parents[1];R=[]
-def adb(*args):return subprocess.run([ADB,"-s","7e34b69b",*map(str,args)],capture_output=True,check=True,encoding="utf-8",timeout=30).stdout
+ADB=device_options.adb;ROOT=Path(__file__).resolve().parents[1];R=[]
+def adb(*args):return subprocess.run([ADB,"-s",device_options.serial,*map(str,args)],capture_output=True,check=True,encoding="utf-8",timeout=30).stdout
 def fresh(options={},**extras):
     args=["shell","am","start","-W","-f","0x10008000","-n","dev.luma.keyboard/.debug.EditorFixtureActivity","--es","testLanguage","TELEX","--ei","orientation",1,"--es","testOptions",base64.b64encode(json.dumps(options).encode()).decode()]
     for k,v in extras.items():args += ["--ez",k,str(v).lower()]
@@ -13,7 +18,7 @@ def status(label):
 def shot(name):
     top=adb("shell","dumpsys","activity","activities")
     assert "topResumedActivity" in top and any("topResumedActivity" in s and "dev.luma.keyboard" in s for s in top.splitlines())
-    (ROOT/"work"/name).write_bytes(subprocess.run([ADB,"-s","7e34b69b","exec-out","screencap","-p"],capture_output=True,check=True).stdout)
+    (ROOT/"work"/name).write_bytes(subprocess.run([ADB,"-s",device_options.serial,"exec-out","screencap","-p"],capture_output=True,check=True).stdout)
 original=adb("shell","settings","get","secure","default_input_method").strip()
 try:
     adb("shell","ime","set","dev.luma.keyboard/.ime.LumaInputMethodService")

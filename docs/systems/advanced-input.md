@@ -23,3 +23,8 @@ Recognizer do thiết bị cung cấp có thể không cần phí API từ app n
 
 ## GIF/sticker
 Theo master prompt, không cần trong bản đầu. Nếu thêm sau phải chọn provider, kiểm tra điều khoản/quota/chi phí, giải thích query tìm kiếm gửi đi và dùng `InputConnection.commitContent` khi editor hỗ trợ. Không có tích hợp giả hoặc endpoint chưa được chấp thuận.
+
+## Sửa Telex0.4.2
+Cho phép phím a/e/o tạo dấu mũ sau âm cuối của các cụm âu/ây/êu/ôi: yeue→yêu, tieue→tiêu, saua→sâu, caya→cây, loijo→lội. Giới hạn một nguyên âm cuối hợp lệ, không sửa qua cụm khác; giữ escape aa/ee/oo và xóa raw key.
+Khi xác định vị trí dấu thanh, dãy nguyên âm cuối giống nhau được coi là kéo dài một âm: lội+iiii vẫn là lộiiiii. Dùng điểm kết thúc âm tiết trước phần lặp để không nhầm thành âm tiết đóng hoặc dời dấu sang i cuối. Áp dụng tone targeting chung cho Telex/VNI; restore từ Unicode và đổi dấu vẫn hoạt động.
+Regression kiểm tra cả thứ tự chuẩn/muộn, case,5dấu thanh, lặp1–12chữ, undo/retype, restore/re-tone, VNI và nguyên âm không hợp lệ.103unit release,13native Redmi đạt. Không thay voice/model.

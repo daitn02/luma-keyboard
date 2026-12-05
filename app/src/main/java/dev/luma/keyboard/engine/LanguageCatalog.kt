@@ -23,6 +23,12 @@ enum class InputLanguage(val label: String,val tag: String,val shortLabel: Strin
 
     val vietnamese get() = this==TELEX || this==VNI
     val kana get() = this==JAPANESE_HIRAGANA || this==JAPANESE_KATAKANA
+    val spaceLabel get()=when(this) {
+        TELEX,VNI->"dấu cách";ENGLISH->"space";CHINESE_PINYIN->"空格";JAPANESE_HIRAGANA,JAPANESE_KATAKANA->"空白"
+        RUSSIAN->"пробел";GERMAN->"Leerzeichen";FRENCH->"espace";SPANISH->"espacio";PORTUGUESE->"espaço"
+        ITALIAN->"spazio";DUTCH->"spatie";TURKISH->"boşluk";POLISH->"spacja";UKRAINIAN->"пробіл"
+        GREEK->"διάστημα";ARABIC->"مسافة";HEBREW->"רווח"
+    }
     val glideTag get() = when(this) { TELEX,VNI->"vi";ENGLISH->"en";RUSSIAN->"ru";GERMAN->"de";FRENCH->"fr";SPANISH->"es";PORTUGUESE->"pt";ITALIAN->"it";else->null }
     val letterRows get() = when(this) {
         RUSSIAN -> listOf("йцукенгшщзх","фывапролджэ","ячсмитьбю")

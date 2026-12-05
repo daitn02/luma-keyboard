@@ -17,15 +17,15 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk=[35])
 class AndroidEditorPortTest {
-    private fun runWithEditor(type: Int=InputType.TYPE_CLASS_TEXT,test: (EditText,InputSession,AndroidEditorPort)->Unit) {
+    private fun runWithEditor(type: Int=InputType.TYPE_CLASS_TEXT,options: Int=0,test: (EditText,InputSession,AndroidEditorPort)->Unit) {
         val controller=Robolectric.buildActivity(Activity::class.java).setup()
         try {
             val activity=controller.get()
-            val edit=EditText(activity).apply { inputType=type }
+            val edit=EditText(activity).apply { inputType=type;imeOptions=options }
             activity.setContentView(edit);edit.requestFocus()
             val info=EditorInfo();val connection=edit.onCreateInputConnection(info)
             val port=AndroidEditorPort({connection},{info},{key -> edit.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN,key));edit.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP,key)) },{connection?.commitText(it.toString(),1)})
-            val session=InputSession(port).apply { autoCap=false;reset(EditorPolicy(type)) }
+            val session=InputSession(port).apply { autoCap=false;reset(EditorPolicy(type,options)) }
             test(edit,session,port)
         } finally { controller.pause().stop().destroy() }
     }
@@ -33,6 +33,12 @@ class AndroidEditorPortTest {
         "tieengs".forEach { s.type(it.toString()) };assertEquals("tiếng",edit.text.toString())
         s.delete();assertEquals("tiêng",edit.text.toString())
         s.type("s");s.type(" ");assertEquals("tiếng ",edit.text.toString())
+    }
+    @Test fun smsEditTextWithColorOsFlagsSupportsMarksAndReediting() = runWithEditor(0xac041,0x44000004) { edit,s,_ ->
+        "tieengs vieetj ".forEach {s.type(it.toString())}
+        assertEquals("tiếng việt ",edit.text.toString())
+        "vieef ".forEach {s.type(it.toString())};s.delete();s.type("s")
+        assertEquals("tiếng việt viế",edit.text.toString())
     }
     @Test fun selectionAndInsertionKeepCommittedVietnameseIntact() = runWithEditor { edit,s,_ ->
         edit.setText("hòa bình");edit.setSelection(1);s.selectionChanged()

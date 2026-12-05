@@ -22,4 +22,13 @@ class VietnameseRestoreTest {
         for(word in listOf("words","café!","über","a\u0301e\u0300","a".repeat(65)))assertFalse(word,composer.restore(word,InputLanguage.TELEX))
         assertEquals("a",composer.text(InputLanguage.TELEX))
     }
+    @Test fun elongatedWordCanBeReopenedAndRetonedWithoutMovingItsMarks() {
+        for(language in listOf(InputLanguage.TELEX,InputLanguage.VNI)) {
+            val composer=VietnameseComposer()
+            assertTrue(composer.restore("lộiiiii",language))
+            assertEquals("lộiiiii",composer.text(language))
+            assertEquals("lốiiiii",composer.append(if(language==InputLanguage.TELEX)'s'else'1',language))
+            assertEquals("lộiiiii",composer.backspace(language))
+        }
+    }
 }

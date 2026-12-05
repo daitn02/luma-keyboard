@@ -22,6 +22,33 @@ class VietnameseComposerTest {
         "tie6ng1" to "tiếng", "Vie6t5" to "Việt", "d9a8ng" to "đăng", "d9o65" to "độ",
         "nguoi72" to "người", "truong72" to "trường", "chuyen63" to "chuyển",
         "hoa2" to "hòa", "hoang2" to "hoàng", "qua1" to "quá", "D9IE6N5" to "ĐIỆN")
+    @Test fun telexCircumflexCanFollowTheFinalGlide() = check(InputLanguage.TELEX,
+        "yeeu" to "yêu", "yeue" to "yêu", "Yeue" to "Yêu", "YEUE" to "YÊU",
+        "yeues" to "yếu", "yeuse" to "yếu", "yeufe" to "yều",
+        "tieue" to "tiêu", "tieuse" to "tiếu", "chieuef" to "chiều",
+        "saua" to "sâu", "caay" to "cây", "caya" to "cây",
+        "loio" to "lôi", "loijo" to "lội", "loioj" to "lội",
+        "theoe" to "theoe", "naoa" to "naoa")
+    @Test fun repeatedFinalVowelsKeepTheToneOnTheOriginalSyllable() {
+        val marks=mapOf('s' to "lối",'f' to "lồi",'r' to "lổi",'x' to "lỗi",'j' to "lội")
+        for((key,word)in marks)for(count in 1..12) {
+            val extra="i".repeat(count)
+            assertEquals("loo i$key/$count",word+extra,VietnameseComposer.render("looi"+key+extra,InputLanguage.TELEX))
+            assertEquals(word+extra,VietnameseComposer.render("loo"+key+"i"+extra,InputLanguage.TELEX))
+        }
+        check(InputLanguage.TELEX,"LOOIJIIII" to "LỘIIIII", "maisi" to "máii", "huysi" to "huýi",
+            "khuyruuuu" to "khuỷuuuu", "loojiiiiis" to "lốiiiii")
+        check(InputLanguage.VNI,"lo6i5iiii" to "lộiiiii", "loi65iiii" to "lộiiiii")
+    }
+    @Test fun flexibleOrderAndElongationStillUndoOneRawKeyAtATime() {
+        val c=VietnameseComposer()
+        "yeue".forEach {c.append(it,InputLanguage.TELEX)}
+        assertEquals("yêu",c.text(InputLanguage.TELEX));assertEquals("yeu",c.backspace(InputLanguage.TELEX))
+        c.clear();"looijiiii".forEach {c.append(it,InputLanguage.TELEX)}
+        assertEquals("lộiiiii",c.text(InputLanguage.TELEX))
+        repeat(4){c.backspace(InputLanguage.TELEX)};assertEquals("lội",c.text(InputLanguage.TELEX))
+        assertEquals("lôi",c.backspace(InputLanguage.TELEX))
+    }
     @Test fun escapingAndRemovingMarks() = check(InputLanguage.TELEX,
         "aaa" to "aa", "eee" to "ee", "ooo" to "oo", "ddd" to "dd", "ass" to "as",
         "aww" to "aw", "uoww" to "uow", "asz" to "a", "ddawngz" to "dang", "asf" to "à")

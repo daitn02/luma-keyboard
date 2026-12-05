@@ -14,7 +14,8 @@ data class EditorPolicy(val inputType: Int, val imeOptions: Int = 0) {
     val raw = typeClass == 0
     val multiline = inputType and 0x20000 != 0
     val noLearning = password || imeOptions and 0x1000000 != 0
-    val compose = typeClass == 1 && !password && !email && !url && variation != 0x40
+    // SHORT_MESSAGE is prose too; NO_SUGGESTIONS must not disable Vietnamese input.
+    val compose = typeClass == 1 && !password && !email && !url
     val smartTyping = compose && inputType and 0x80000 == 0
     val action = imeOptions and 0xff
     val actionLabel get() = if (imeOptions and 0x40000000 != 0) "return" else when(action) {

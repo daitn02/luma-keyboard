@@ -1,27 +1,32 @@
-# Trạng thái — Luma0.4.1 source đã công khai
+# Luma0.5.1/code14 — đã cài release trên Redmi và OPPO
+Ngày2026-12-05. User vừa yêu cầu cài OPPO và đẩy source GitHub, không tạo Release. OPPO đã cài xong, source đang rà soát trước commit/push; latest binary vẫn v0.4.1.
 
-Ngày2026-12-05. Theo yêu cầu người dùng, đã tạo commit và push source lên https://github.com/daitn02/luma-keyboard (PUBLIC, nhánh main, tài khoản daitn02). Đã xác minh truy cập anonymous và toàn bộ209file/tree khớp Git index. Origin đã gắn vào checkout này. Đã được người dùng yêu cầu chia sẻ build qua Releases: https://github.com/daitn02/luma-keyboard/releases/tag/v0.4.1 (latest, không prerelease). Không publish cửa hàng.
+## Giai đoạn hiện tại / Đã làm
+- User yêu cầu lần lượt bộ gõ→học/gợiý→kích thước→dịch; sau đó chê bố cục dịch lớn và yêu cầu Space theo ngôn ngữ. Đã triển khai, build/test và cài Redmi.
+- Telex/VNI chuyển â↔ă/ô↔ơ/ư/ươ/d→đ trễ,6tones/case/restore/undo/escape; laamsw→lắm, yeue/yeeu→yêu, lội kéo dài không chạy dấu. Native19/19 ở0.5.0, engine không đổi0.5.1.
+- OPPO SMS metadata0xac041/0x44000004: bỏ cấm compose SHORT_MESSAGE; NO_SUGGESTIONS vẫn tắt trợ giúp/học.106unit checkpoint policy; user bảo để họ thử SMS sau, không chạm draft. OPPO nay đã cậpnhật0.5.1, chưa test lại SMS theo thỏa thuận.
+- Học opt-in defaultOFF, counts2000từ/4000cặp có giới hạn; Space→từ sau xác nhận, undo/cursor/field/paste/voice reset, epoch chặn stale sau disable/clear. IO batch250ms/32events/channel128; decodeflowDefault, rankingworker. Không câu thô/app/người nhận/server. Chỉ ngôn ngữ có corpus/glideTag (8nhóm), không CJK. Native lumina3lần→1từ→qua mở lạiapp→gợiýLumina→clear0từ, restoredOFF. Từ điển tay độc lập.
+- Gợi ý accentfold prefix/case dedup/tần suất/ngữ cảnh, giữ từđang gõ và correction bảo thủ. Không phải model ngôn ngữ/humanqualityGboard; chưa benchmarkhistory lớn.
+- Size: dọc42–76/ngang28–48 riêng; mặt phím70–115/khe dọc2–12/font riêng; preview/reset, clamp màn/parent để giữ footer. Unit nativegraphics min/max/onehand/limits/persistence; Redmi4nút tăng→103/105/105/7 rồi giảm100/100/100/6, preview đãxem. Chưa fullma trận máy/fontScale.
+- Dịch MLKit17.0.3 >=50ngôn ngữ, downloadmodel explicit WiFi/current, localtext/nohistory/SDKmetricsdisclosed/officialbadge. SeparateEditableInputConnection/InputSession, CJK/glide riêng không rò host, token+fieldguard, modelSDK không cancel tải thật (UI Hủy chờ nói rõ), timeout/retry/close.
+-0.5.1 theo phản hồi: toolbar40dp(ngang36)+source44dp, preview28dp chỉ khi cần, Chèn/Tải/Hủy trên thanh, Xclear và preview mở rộng; bỏ stripLatin trống/footer42portrait. Mainkeyboard không đổi. Space nhãn toàncatalog Việt/Anh/Trung/Nhật/Nga…, emoji search nhãn riêng.
 
-## Bản build công khai
-Release v0.4.1 có2asset: LumaKeyboard-0.4.1-release.apk (160347080bytes/~153MiB) và file .apk.sha256. Digest máy chủ khớp SHA256=79bbc18c661a95248be3a2559a4f979fbe5630cc2d295bfab70bdef81b63cfe6, đã kiểm tra anonymous download HTTP200. Tag trỏ source a4230312277c6b86d27f53a105021c009becc05e, bản APK có runtime tương ứng; các commit sau chỉ cập nhật tài liệu. Không upload sourceZIP cục bộ hoặc logs/keys; Source ZIP/TAR do GitHub tạo từ tag. README có link tải, release notes có hướng dẫn cài/ABI/giới hạn.
+## Kiểm chứng / APK
+-120/120 testReleaseUnitTest; assembleRelease/lintRelease đạt0lỗi17cảnhbáo. git diff --check đạt. Không benchmarkjank/voice mới; user đã ưngvoice, engine giữnguyên.
+- Native0.5.0: Tôi yêu em→I love you, đảo→Tôi yêu bạn, Insert mới vào host, nguồnclear. ModelVItải explicit; WiFiOFF/mobile0 hello→xin chào đạt, đãrestoreWiFi1/mobile0.
+- Final0.5.1: compact dọc/ngang/sáng/tối, Chào bạn→Hello, Tôi yêu em→I love you, sourcekhôngvàohost và Insertchènđúng. Ảnh outputs/Luma-0.5.1-dich-gon.png, -ngang.png, -toi.png. Lầnđầuharness tap quá sớm chưa mởpanel nên chỉgõ vào Gõthử tổnghợp; đã sửa timing/geometry và testlại, không liên quanSMS/appprivate.
+- outputs/LumaKeyboard-0.5.1-release.apk +.apk.sha256; SHA5a9214144b71ac4a92d72350256df48ddbd102f9c13c24333fcf6edaadef960a. Đãkýcùngcert/install-r Redmi, APKmáykhớpSHA, flags khôngDEBUGGABLE, firstInstallTimegiữnguyên11:21:56. Chỉreleasekhônguninstall/UTP/mic/SMS.
+- Reports ignored docs/qa/release-0.5.1-contract.json, release-0.5.0-native.json, redmi-telex-0.5.0-results.json; helperswork/qa-050.py (productguard +bluegeometry), work/redmi-telex-050.py.
 
-## Source công khai và kiểm chứng
-- Giữ đủ Kotlin/C++, resources, assets/corpus/model Việt/AAR Sherpa, tests, Gradle và notices. Khoảng102MiB nguồn, modelZIP56MiB dưới giới hạn GitHub100MiB; không dùng LFS.
-- Loại .signing, password/DPAPI, .env, local.properties, attachments, build/cache/pycache, work/outputs và docs/qa/references/requirements/handoff riêng. Các file này vẫn giữ trên PC, không bị xóa. Secret/private-serial scan phần đã chọn không có kết quả; model/AAR Git blob khớp binary gốc.
-- Các script OPPO vốn hardcode serial đã đổi sang --serial; không công khai serial thật. README/THIRD_PARTY_NOTICES/VALIDATION nêu build, privacy, giấy phép và giới hạn. Chưa chọn giấy phép mã nguồn mở chung cho mã riêng; không tự gán MIT, vẫn giữ license của từng thành phần.
-- .gitattributes giữ LF/executable cho gradlew, binary assets không đổi. Xuất Git index sang thư mục sạch không .signing/local.properties, dùng ANDROID_HOME rồi assembleRelease/testReleaseUnitTest/lintRelease đạt99/99,0lỗi13cảnh báo.
-- Phát hiện test screenshot landscape phụ thuộc thư mục tạo từ bài khác; đã thêm mkdir và recycle, kiểm tra độc lập từ thư mục mới đạt rồi full99đạt. Không đổi runtime app trong lượt công khai.
+## Đang dở / Bước tiếp theo
+- Chờ user thử OPPO stockSMS theo thỏa thuận; OPPO đã cài0.5.1cùngkey; nếu test tiếp chỉ dùng draftmới rỗng khôngngườinhận. Không đụng draft cũ.
+- ROADMAP mục QA học/size còn profile model lớn, corpus/human accuracy, nhiều app/máy/fontScale/TalkBack. Dịch mới thựcnghiệmVI/EN; các cặp khácchưa native. Không nhớcặp sauclose; apprecreatefield lúcxoay sẽxóadraft đểtránh chènnhầm.
+- User chê layout0.5.0, ưu tiên nhìnảnh0.5.1/feedback hiện tại, không quay về layoutlớn cũ. Sourcephầnchính app/src/main/java/dev/luma/keyboard/translation/{KeyboardTranslator,TranslationEngine,TranslationPanel}.kt, engine/TypingMemory.kt, settings/LearningStore.kt.
 
-## Bản đang dùng trên OPPO
-Luma0.4.1/code9 release, dev.luma.keyboard, mặc định Luma/Telex; nightauto/rotationfree/stay_on0 đã khôi phục. Không debugger/JNI debug, không debug fixture/replay/profiler/Compose tooling. Chưa minify để giữ JNI/engine.
-Bản release đã cài-r không uninstall, firstInstallTime giữ nguyên, APK máy khớp gói giao.99release unit +10native gõ/UI +3voice kiểm tra/quan sát đạt; không thu câu nói mới. Fix Gõ thử bring-into-view theo caret/IME/landscape và version theo BuildConfig. Không dùng số perf debug làm benchmark release.
-Outputs hiện có LumaKeyboard-0.4.1-release.apk, source.zip, báo cáo RELEASE/SHA256SUMS/HUONG-DAN. Gói source.zip là snapshot trước lượt công khai; GitHub có cập nhật docs/script/test mới nhất.
+## Lưu ý / Git và thiết bị
+- Redmi Turbo4Pro vừa kết nối (adb devices lấyserial), đã0.5.1 vàdefaultIME Luma. ĐãrestorethemeSYSTEM, rotationfree, WiFi1/mobile0/stay_on0; họcOFF/0từ và size100/100/100/6 nhưcũ. Kết thúc ởSettingsroot, không giữdraftdịch. Khôngagentđượcgiao lượt này.
+- Khóa .signing/luma-personal-release.p12 +password.dpapi gitignored/DPAPIcurrentWindows; không tạo lại/đưa Git/APK/sourcezip. Cert docs/release-signing-certificate.json SHA5a190eaa03bf8369d22449b47c01879d23764bf445da338a8148e0d6c403f9e8. sign scripts/sign-personal-release.ps1, install --no-streaming -r.
+- Build .\gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease; JDK17/SDK35 C:/DevTools/android-sdk. MergeDex đôi khi bị Windows lock file, rerun đạt; không recursive-delete. package-personal-release.py prosehardcode0.4.1 không chạy nguyêntrạng cho0.5.1.
+- RepoPUBLIC https://github.com/daitn02/luma-keyboard; latest https://github.com/daitn02/luma-keyboard/releases/tag/v0.4.1. User đã cho phép commit/push source0.4.2→0.5.1 trong lượt này; không tạo tag/Release/upload APK. Audit đã tìm và sửa7helper Redmi cũ ghi cứng serial thành --serial/--adb (mock CLI routing đạt); không viết lại lịch sử Git. Keys/work/outputs/qa/attachments bịignore. Không tuyênbốfullGboard/iOS hoặc khôngbugs.
 
-## Ký cập nhật — giữ nguyên khóa
-Chứng thư công khai docs/release-signing-certificate.json, SHA256=5a190eaa03bf8369d22449b47c01879d23764bf445da338a8148e0d6c403f9e8. Private key .signing/luma-personal-release.p12 và password.dpapi ACL current Windows user/SYSTEM, không nằm GitHub/APK/sourcezip. KHÔNG tạo lại khóa; DPAPI cần tài khoản Windows hiện tại để xuất password khi chuyển PC.
-Debug→release migration đã hoàn tất (installed-data + signature-permission continuity, không rollback/sharedUid/auth). Các bản sau dùng cùng khóa release; scripts/sign-personal-release.ps1 mặc định chỉ ký primary. Không debug key/uninstall/UTP. Chỉ lần chuyển mới dùng -CreateMigration trên API28+.
-Build: gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease; ký bằng script trên; package-personal-release.py --serial <serial> cần báo cáo máy cục bộ bị ignore. SDK C:/DevTools/android-sdk, JDK17, NDK27/CMake3.22.1. Lấy serial bằng adb devices.
-
-## Giữ nguyên và còn mở
-Dynamic hitbox biên/tâm độc lập gợi ý, sửa dấu đã chốt, RenderNode cache, camera fullwidth điện thoại API30+,10nhóm emoji/cuộn/recents/tìmViệt-Anh đã triển khai. Voice Việt VietASR/Sherpa+Silero và12Vosk packs giữ nguyên, user đã hài lòng; không tự mở mic/upload/ghi nhật ký gõ.
-Chưa full Gboard/iPhone hoặc chứng nhận không lỗi. ROADMAP còn sticker/GIF/menu công cụ, Kana→Kanji/corpus, skin-tone picker, globe menu/một tay, smart punctuation/math, gõ tay/multi-app/đa hãng/TalkBack/pin. Báo cáo máy riêng vẫn trong docs/qa cục bộ. Tiến độ lưu trong file; có thể mở chat mới cho lượt chỉnh tiếp.
+OPPOinstallQA:0.5.1/code14/non-debug, SHA khớp cùng APK Redmi, firstInstallTime giữ nguyên, defaultIME Luma và mở Settings đạt. Reportignored docs/qa/oppo-0.5.1-install.json. Chỉ nghiệm thu cài/nâng cấp/khởi động, không mic/SMS hoặc benchmark mới.

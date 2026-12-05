@@ -62,8 +62,10 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val store=SettingsStore(this)
+        val learningStore=LearningStore(this)
         setContent {
             val prefs by store.preferences.collectAsState(initial=KeyboardPreferences())
+            val learning by learningStore.state.collectAsState(initial=LearningState())
             val scope=rememberCoroutineScope()
             val dark=when(prefs.theme) { KeyboardTheme.DARK->true;KeyboardTheme.LIGHT->false;else->isSystemInDarkTheme() }
             val palette=if(dark) Palette(Color(0xff000000),Color(0xff1c1c1e),Color.White,Color(0xffb0b0b8),Color(0xff454549),Color(0xff66adff),Color(0xff001c3d)) else LocalPalette.current
@@ -145,16 +147,32 @@ class SettingsActivity : ComponentActivity() {
                                 Choices(KeyboardTheme.entries,prefs.theme,{ when(it) { KeyboardTheme.SYSTEM->"Tự động";KeyboardTheme.LIGHT->"Sáng";KeyboardTheme.DARK->"Tối" } }) { scope.launch { store.save(prefs.copy(theme=it)) } }
                             }
                             Group("KÍCH THƯỚC") {
-                                Stepper("Chiều cao",prefs.rowHeight,46,66,2,"${prefs.rowHeight*100/54}%") { scope.launch { store.save(prefs.copy(rowHeight=it)) } }
+                                Stepper("Chiều cao khi dựng dọc",prefs.rowHeight,42,76,2,"${prefs.rowHeight*100/54}%") { scope.launch { store.save(prefs.copy(rowHeight=it)) } }
                                 Separator()
-                                Stepper("Mặt phím",prefs.keyScale,85,110,5,"${prefs.keyScale}%") { scope.launch { store.save(prefs.copy(keyScale=it)) } }
+                                Stepper("Chiều cao khi xoay ngang",prefs.landscapeRowHeight,28,48,2,"${prefs.landscapeRowHeight*100/36}%") { scope.launch { store.save(prefs.copy(landscapeRowHeight=it)) } }
+                                Separator()
+                                Stepper("Độ rộng mặt phím",prefs.keyScale,70,115,5,"${prefs.keyScale}%") { scope.launch { store.save(prefs.copy(keyScale=it)) } }
+                                Separator()
+                                Stepper("Khoảng cách giữa các hàng",prefs.verticalGap,2,12,1,"${prefs.verticalGap}") { scope.launch { store.save(prefs.copy(verticalGap=it)) } }
                             }
+                            KeyboardSizePreview(prefs)
+                            Footnote("Chiều cao dọc và ngang được lưu riêng. Mặt phím lớn làm khe hở nhỏ hơn; vùng chạm vẫn liền nhau. Nếu màn hình không đủ chỗ, Luma tự thu chiều cao để giữ các nút ở đáy.")
+                            Group("") {SettingsLink("Khôi phục kích thước mặc định","") {scope.launch {store.save(prefs.copy(rowHeight=54,landscapeRowHeight=36,keyScale=100,verticalGap=6,options=prefs.options.copy(systemFontSize=true,fontSize=100)))}}}
                             FontOptions(prefs.options) { scope.launch { store.save(prefs.copy(options=it)) } }
                             Footnote("Tự động thay đổi giao diện sáng hoặc tối theo cài đặt của điện thoại.")
                         } else if(screen==9) {
                             KeyOptions(prefs.options) { scope.launch { store.save(prefs.copy(options=it)) } }
                         } else if(screen==10) {
                             val o=prefs.options
+                            var confirmClear by remember {mutableStateOf(false)}
+                            Group("CÁ NHÂN HÓA TRÊN MÁY") {
+                                Toggle("Học từ tôi thường gõ",learning.enabled) {scope.launch {learningStore.setEnabled(it)}}
+                                Separator()
+                                SettingsLink(if(confirmClear)"Chạm lần nữa để xóa từ đã học" else "Xóa từ đã học",if(confirmClear)"Xóa" else "${learning.memory.words.size} từ") {
+                                    if(confirmClear)scope.launch {learningStore.clear();confirmClear=false} else confirmClear=true
+                                }
+                            }
+                            Footnote("Khi bật, Luma lưu tần suất từ và cặp từ trên máy để ưu tiên gợi ý. Không lưu nguyên câu, không gửi dữ liệu học lên mạng. Bỏ qua mật khẩu, chế độ riêng tư, email, địa chỉ web và ô yêu cầu không gợi ý; không học từ dán hoặc giọng nói. Tắt sẽ ngừng học; Xóa từ đã học sẽ xóa dữ liệu này, giữ từ điển bạn tự thêm.")
                             Group("TỰ ĐỘNG SỬA LỖI") {
                                 Toggle("Tự động sửa",o.autoCorrection) { scope.launch { store.save(prefs.copy(options=o.copy(autoCorrection=it))) } };Separator()
                                 Toggle("Tự động viết hoa",prefs.autoCap) { scope.launch { store.save(prefs.copy(autoCap=it)) } }
@@ -191,6 +209,8 @@ class SettingsActivity : ComponentActivity() {
                             if(prefs.sound) Group("") { Stepper("Âm lượng",prefs.options.soundVolume,0,100,5,"${prefs.options.soundVolume}%") { scope.launch { store.save(prefs.copy(options=prefs.options.copy(soundVolume=it))) } } }
                             Footnote("Cường độ rung phụ thuộc phần cứng và cài đặt rung của điện thoại.")
                         } else if(screen==5) {
+                            Footnote("Học thói quen mặc định tắt. Khi bạn bật trong Chỉnh sửa và đề xuất, Luma lưu tần suất từ/cặp từ cục bộ, không lưu nguyên câu hoặc gửi model lên mạng; có công tắc dừng và nút Xóa từ đã học. Không học từ ô nhạy cảm, dữ liệu dán hay giọng nói.")
+                            Footnote("Dịch ngay trên bàn phím dùng Google Translate qua ML Kit, xử lý văn bản trên thiết bị. Gói dịch khoảng30MB/ngôn ngữ chỉ tải khi bạn chọn; SDK có thể tải cập nhật và gửi số liệu sử dụng/hiệu năng cho Google. Không gửi câu nguồn hoặc bản dịch lên máy chủ, không lưu lịch sử dịch. Đóng bảng dịch/đổi ô nhập sẽ xóa bản nháp.\n\nDịch tự động do Google Translate cung cấp; Google không bảo đảm độ chính xác, độ tin cậy, tính thương mại, sự phù hợp cho mục đích cụ thể hoặc việc không xâm phạm quyền. Hãy kiểm tra bản dịch trước khi chèn.\n\nhttps://translate.google.com · developers.google.com/ml-kit/terms")
                             Footnote("Từ/cụm từ bạn tự thêm được lưu trong Từ điển cá nhân. Lịch sử bảng nhớ tạm mặc định tắt; khi bật, văn bản và ảnh sao chép mới được lưu cục bộ trong1giờ hoặc đến khi bạn xóa mục ghim. Quyền ảnh chỉ dùng cho tùy chọn lưu ảnh chụp màn hình mới. Không gửi clipboard lên mạng.")
                             Footnote("Nội dung gõ, Pinyin, Kana và vuốt được xử lý trên thiết bị. Luma không ghi nhật ký nội dung gõ, không lưu nét viết và không học từ trường mật khẩu. Tùy chọn và emoji gần đây được lưu cục bộ.\n\nGiọng nói tiếng Việt dùng VietASR/Sherpa-ONNX; các ngôn ngữ khác dùng Vosk trên máy. Micro chỉ mở sau khi bạn cấp quyền và nhấn Bắt đầu nghe; ẩn bàn phím, đổi ô nhập hoặc nhấn Hủy sẽ dừng. Không lưu audio, không gửi âm thanh hoặc bản chép lời lên mạng. Mô hình Việt có sẵn; mô hình ngôn ngữ khác chỉ tải từ alphacephei.com khi bạn chọn Tải. Máy chủ tải mô hình có thể thấy địa chỉ IP và thông tin kết nối.\n\nViết tay dùng Google ML Kit Digital Ink. Mô hình (~20 MB/ngôn ngữ) được tải khi bạn chọn Tải mô hình; sau đó nhận dạng ngoại tuyến. SDK liên hệ Google để tải/cập nhật mô hình và gửi số liệu hiệu năng, sử dụng cùng thông tin thiết bị theo điều khoản ML Kit. Nội dung nét viết và kết quả nhận dạng được xử lý trên máy. Quyền Internet phục vụ tải mô hình Vosk và SDK này.\n\nĐiều khoản: developers.google.com/ml-kit/terms")
                             Group("") {
@@ -224,6 +244,25 @@ class SettingsActivity : ComponentActivity() {
         val manager=getSystemService(InputMethodManager::class.java)
         enabled=manager.enabledInputMethodList.any { it.packageName==packageName }
         selected=Settings.Secure.getString(contentResolver,Settings.Secure.DEFAULT_INPUT_METHOD)?.startsWith("$packageName/")==true
+    }
+}
+
+@Composable private fun KeyboardSizePreview(prefs: KeyboardPreferences) {
+    var horizontal by remember {mutableStateOf(false)}
+    val p=LocalPalette.current
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        Group("XEM TRƯỚC") {Choices(listOf(false,true),horizontal,{if(it)"Xoay ngang" else "Dựng dọc"}) {horizontal=it}}
+        key(horizontal) {
+            AndroidView(factory={context ->
+                val config=android.content.res.Configuration(context.resources.configuration)
+                config.orientation=if(horizontal)android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
+                dev.luma.keyboard.ui.IosKeyboardView(context.createConfigurationContext(config)).apply {
+                    importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+                    setOnTouchListener {_,_->true}
+                }
+            },update={it.updateState(prefs,dev.luma.keyboard.engine.EditorPolicy(1),false,false)},modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface))
+        }
+        Footnote("Thay đổi được áp dụng ngay. Dùng Gõ thử ở màn hình chính để thử cảm giác chạm.")
     }
 }
 

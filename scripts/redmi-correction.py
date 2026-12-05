@@ -1,9 +1,14 @@
 """Correction and undo in the dedicated fixture; restores IME/options and removes only test dictionary entry."""
+import argparse
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial",required=True,help="ADB serial of the test device")
+parser.add_argument("--adb",default="adb",help="ADB executable (default: adb on PATH)")
+device_options=parser.parse_args()
 import subprocess,time,json,base64,xml.etree.ElementTree as ET
 from pathlib import Path
-ADB=r"C:\DevTools\android-sdk\platform-tools\adb.exe";ROOT=Path(__file__).resolve().parents[1]
+ADB=device_options.adb;ROOT=Path(__file__).resolve().parents[1]
 U=1280/375;ROW=54*U;Y=2772-66*U-3.5*ROW;SPACE=2772-66*U-.5*ROW;R=[]
-def adb(*a):return subprocess.run([ADB,"-s","7e34b69b",*map(str,a)],capture_output=True,check=True,encoding="utf-8",timeout=25).stdout
+def adb(*a):return subprocess.run([ADB,"-s",device_options.serial,*map(str,a)],capture_output=True,check=True,encoding="utf-8",timeout=25).stdout
 def tap(x,y):adb("shell","input","tap",round(x),round(y))
 def fresh(options,**extras):
     a=["shell","am","start","-W","-f","0x10008000","-n","dev.luma.keyboard/.debug.EditorFixtureActivity","--es","testLanguage","ENGLISH","--ei","orientation",1,"--es","testOptions",base64.b64encode(json.dumps(options).encode()).decode()]

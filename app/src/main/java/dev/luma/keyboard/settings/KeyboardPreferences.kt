@@ -20,6 +20,8 @@ data class KeyboardPreferences(
     val theme: KeyboardTheme = KeyboardTheme.SYSTEM,
     val rowHeight: Int = 54,
     val keyScale: Int = 100,
+    val landscapeRowHeight: Int = 36,
+    val verticalGap: Int = 6,
     val sound: Boolean = false,
     val haptics: Boolean = true,
     val hapticStrength: Int = 35,
@@ -41,8 +43,10 @@ class SettingsStore(context: Context) {
             language = EnabledLanguages.active(enumValue(p[stringPreferencesKey("language")], InputLanguage.TELEX),enabled),
             enabledLanguages=enabled,
             theme = enumValue(p[stringPreferencesKey("theme")], KeyboardTheme.SYSTEM),
-            rowHeight = (p[intPreferencesKey("height")] ?: 54).coerceIn(46, 66),
-            keyScale = (p[intPreferencesKey("keyScale")] ?: 100).coerceIn(85, 110),
+            rowHeight = (p[intPreferencesKey("height")] ?: 54).coerceIn(42, 76),
+            keyScale = (p[intPreferencesKey("keyScale")] ?: 100).coerceIn(70, 115),
+            landscapeRowHeight=(p[intPreferencesKey("landscapeHeight")] ?: minOf((p[intPreferencesKey("height")] ?: 54)*2/3,40)).coerceIn(28,48),
+            verticalGap=(p[intPreferencesKey("verticalGap")] ?: 6).coerceIn(2,12),
             sound = p[booleanPreferencesKey("sound")] ?: false,
             haptics = p[booleanPreferencesKey("haptics")] ?: true,
             hapticStrength = (p[intPreferencesKey("strength")] ?: 35).coerceIn(1, 100),
@@ -62,6 +66,8 @@ class SettingsStore(context: Context) {
         it[stringPreferencesKey("theme")] = p.theme.name
         it[intPreferencesKey("height")] = p.rowHeight
         it[intPreferencesKey("keyScale")] = p.keyScale
+        it[intPreferencesKey("landscapeHeight")]=p.landscapeRowHeight
+        it[intPreferencesKey("verticalGap")]=p.verticalGap
         it[booleanPreferencesKey("sound")] = p.sound
         it[booleanPreferencesKey("haptics")] = p.haptics
         it[intPreferencesKey("strength")] = p.hapticStrength

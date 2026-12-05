@@ -56,6 +56,26 @@ class InputSessionTest {
         assertEquals("search", EditorPolicy(1,3).actionLabel)
         assertEquals("return", EditorPolicy(0x20001,0x40000003).actionLabel)
     }
+    @Test fun shortMessageWithNoSuggestionsStillComposesTelexAndVni() {
+        // Actual ColorOS SMS metadata, including NO_SUGGESTIONS and NO_ENTER_ACTION.
+        val policy=EditorPolicy(0xac041,0x44000004)
+        assertTrue(policy.compose);assertFalse(policy.smartTyping)
+        for((language,raw)in listOf(InputLanguage.TELEX to "tieengs vieetj ",InputLanguage.VNI to "tie6ng1 vie6t5 ")) {
+            val port=FakePort();val session=InputSession(port)
+            session.language=language;session.autoCap=false;session.reset(policy)
+            raw.forEach {session.type(it.toString())}
+            assertEquals(language.name,"tiếng việt ",port.text)
+            assertEquals("",port.composing)
+        }
+    }
+    @Test fun privateShortMessageAllowsDiacriticsWithoutReadingContext() {
+        val port=FakePort();val session=InputSession(port)
+        session.autoCap=false;session.reset(EditorPolicy(0xac041,0x45000004))
+        assertTrue(session.policy.compose);assertTrue(session.policy.noLearning)
+        "yeue ".forEach {session.type(it.toString())}
+        assertEquals("yêu ",port.text);assertEquals(0,port.reads)
+        for(type in listOf(0x81,0x91,0xe1,0x21,0xd1,0x11))assertFalse(EditorPolicy(type,0x44000004).compose)
+    }
     @Test fun candidateReplacementThenDeleteRemovesOnlyTheUnacceptedWord() {
         val p=FakePort();val s=InputSession(p);s.autoCap=false;s.reset(EditorPolicy(1))
         s.insertLiteral("before ");s.offerWord("hello");s.offerWord("help")

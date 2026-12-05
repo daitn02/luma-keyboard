@@ -1,10 +1,15 @@
 """Real-device checks in Luma's debug fixture only. Restores night mode and portrait lock."""
+import argparse
+parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--serial",required=True,help="ADB serial of the test device")
+parser.add_argument("--adb",default="adb",help="ADB executable (default: adb on PATH)")
+device_options=parser.parse_args()
 import io,json,subprocess,time,sys,xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
 ROOT=Path(__file__).resolve().parents[1]
-ADB=r"C:\DevTools\android-sdk\platform-tools\adb.exe"
-SERIAL="7e34b69b"
+ADB=device_options.adb
+SERIAL=device_options.serial
 results=[]
 sys.stdout.reconfigure(encoding="utf-8")
 def adb(*args):
