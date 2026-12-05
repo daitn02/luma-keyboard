@@ -4,6 +4,10 @@ Bàn phím Android cá nhân lấy cảm hứng từ trải nghiệm iPhone, tri
 
 Phiên bản hiện tại: **0.4.1**. Đây là mã nguồn của bản release cá nhân đã cài và kiểm tra trên OPPO. Chưa tương đương toàn bộ tính năng hoặc chất lượng Gboard/iOS.
 
+## Tải bản cài
+
+[**Tải Luma0.4.1 APK release đã ký**](https://github.com/daitn02/luma-keyboard/releases/tag/v0.4.1) · Android8.0+64-bit ARM/x86_64. Mở mục Assets và chọn file `.apk`; file `.sha256` dùng kiểm tra tính toàn vẹn.
+
 ## Chức năng đã triển khai
 
 - Gõ tiếng Việt Telex/VNI; mở lại từ đã chốt để đổi dấu sau khi xóa dấu cách hoặc đặt lại con trỏ.
