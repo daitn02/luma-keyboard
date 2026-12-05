@@ -1,5 +1,5 @@
 # Luma 0.6.1/code16 — gõ không gạch chân, gõ Việt trong trình duyệt, thanh công cụ trên; đã cài Redmi
-Ngày 2026-12-06. Chưa commit/push (gồm toàn bộ 0.6.0). APK outputs/LumaKeyboard-0.6.1-release.apk SHA c34035ff884fc9cfd7f4874e69d3fabf04065c6595d77085e716133727da5538, ký khóa release, install -r Redmi.
+Ngày 2026-12-06. Đã commit 25f6a40 và push main lên GitHub (gồm 0.6.0–0.6.1); không tạo tag/Release, Release vẫn 0.4.1. APK outputs/LumaKeyboard-0.6.1-release.apk SHA c34035ff884fc9cfd7f4874e69d3fabf04065c6595d77085e716133727da5538, ký khóa release, install -r Redmi.
 
 ## Đã có trong 0.6.1
 - Gõ không composing (directWrite + rewriteBefore), ô raw TYPE_NULL gõ Telex bằng key event (phiên underline-fix). Native Gõ thử: không gạch chân.
