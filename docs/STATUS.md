@@ -16,4 +16,4 @@ Ngày 2026-12-06. Chưa commit/push. APK outputs/LumaKeyboard-0.6.3-release.apk 
 
 ## Lưu ý
 - Redmi 7e34b69b. Helper work/qa-060.py (open/shot/nodes; `type` hỏng do dò Return xanh — dùng adb shell input tap theo tọa độ). work/qa-061-browser.py <package> <chuỗi...>. Build `.\gradlew.bat :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease`, ký scripts/sign-personal-release.ps1. Khóa .signing không đưa Git.
-- Repo public daitn02/luma-keyboard; Release vẫn 0.4.1.
+- Repo public daitn02/luma-keyboard; Release mới nhất v0.6.3 (APK+sha256, 2026-12-06); v0.4.1 đã gỡ file APK.
