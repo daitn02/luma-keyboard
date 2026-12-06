@@ -79,7 +79,7 @@ Tiến độ mới nhất:0.6.0/code15 release đã cài Redmi; dịch kiểu Gb
 | Từ điển thương mại | Cần chọn nguồn/licence và đo chất lượng | Chưa có |
 
 ## Ngoài bản đầu theo master prompt
-- GIF/sticker trực tuyến: chưa tích hợp; cần phân tích nhà cung cấp, chi phí và dữ liệu gửi đi.
+- GIF/sticker trực tuyến: KHÔNG làm — user quyết định 2026-12-06 "không cần gif nữa" (đã tra: Tenor API đóng 30/6/2026; thay thế là KLIPY/GIPHY, cần API key riêng).
 
 - [x] Theo yêu cầu mới: thanh nhóm emoji bấm trực tiếp (biểu cảm, cử chỉ/người, động vật, đồ ăn…), nhóm đang chọn rõ, cuộn ngang nhóm còn lại; tìm kiếm/ABC/Delete vẫn thuận tiện;99tests/build/lint đạt, OPPO13/13 nhóm+6/6 tìm Việt/ABC sáng-tối đạt.
 

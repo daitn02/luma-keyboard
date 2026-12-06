@@ -57,3 +57,6 @@ User muốn chữ đang gõ không bị gạch chân như Laban Key. Từ Telex/
 
 ##2026-12-06 — Công thức chạm phím thông minh
 User nhắc iOS mở rộng vùng chạm vô hình theo ký tự kế tiếp. Giữ mô hình Bayes có mỏ neo (giao diện không đổi; tâm phím luôn đúng phím; chỉ nới tối đa một phần phím lân cận). Thêm xác suất chữ đầu từ và tính đồng bộ lúc chạm (trước đây bị xóa mỗi phím rồi tính bất đồng bộ). Tham số chọn bằng mô phỏng nhiễu Gaussian vòng kín trên từ điển, mục tiêu phạt nặng chạm đúng bị đổi sai. English dùng bộ mạnh hơn; Telex/VNI giữ bộ cũ vì bộ mạnh chỉ lợi 0.06 điểm nhưng gấp đôi số chạm bị hỏng. Chưa học độ lệch riêng người dùng (cần thiết kế quyền riêng tư). Chi tiết: docs/systems/smart-touch.md.
+
+##2026-12-06 — Bỏ kho GIF
+User hỏi về kho GIF, cho lên kế hoạch rồi trả lời "không cần gif nữa". Không tích hợp GIF/sticker mạng. Ghi lại để khỏi tra lại: Tenor API đóng cho bên thứ ba từ 30/6/2026; nếu làm lại thì xét KLIPY (API giống Tenor) hoặc GIPHY (key production cần duyệt), key do user nhập vì source public, gửi bằng commitContent.
