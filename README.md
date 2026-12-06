@@ -2,11 +2,11 @@
 
 Bàn phím Android cá nhân lấy cảm hứng từ trải nghiệm iPhone, triển khai bằng Kotlin, Custom View cho IME và Compose cho cài đặt. Không sử dụng mã nguồn, font hoặc hình emoji độc quyền của Apple.
 
-Phiên bản mã nguồn: **0.6.1** (gõ không gạch chân, Telex trong thanh địa chỉ trình duyệt và ô raw, giao diện kiểu iOS 26 có nền kính, trackpad phím cách, thanh công cụ gói gọn, dịch kiểu Gboard có tùy chọn trực tuyến; đã cài release trên Redmi). GitHub Releases vẫn giữ APK0.4.1 theo yêu cầu; lần cập nhật này chỉ đẩy source, không tạo Release mới. Chưa tương đương toàn bộ tính năng hoặc chất lượng Gboard/iOS.
+Phiên bản: **0.6.3** (giao diện kiểu iOS 26 có nền kính, gõ không gạch chân, Telex trong thanh địa chỉ trình duyệt và ô raw, trackpad phím cách, thanh công cụ gói gọn, dịch kiểu Gboard có tùy chọn trực tuyến, tìm emoji tiếng Việt, bảng nhớ tạm mới). APK 0.6.3 có trên GitHub Releases; bản 0.4.1 cũ đã gỡ file cài. Chưa tương đương toàn bộ tính năng hoặc chất lượng Gboard/iOS.
 
 ## Tải bản cài
 
-[**Tải Luma0.4.1 APK release đã ký**](https://github.com/daitn02/luma-keyboard/releases/tag/v0.4.1) · Android8.0+64-bit ARM/x86_64. Mở mục Assets và chọn file `.apk`; file `.sha256` dùng kiểm tra tính toàn vẹn.
+[**Tải Luma 0.6.3 APK release đã ký**](https://github.com/daitn02/luma-keyboard/releases/tag/v0.6.3) · Android8.0+64-bit ARM/x86_64. Mở mục Assets và chọn file `.apk`; file `.sha256` dùng kiểm tra tính toàn vẹn.
 
 ## Chức năng đã triển khai
 
