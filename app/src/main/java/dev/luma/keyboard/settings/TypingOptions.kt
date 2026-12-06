@@ -7,7 +7,7 @@ data class TypingOptions(
     val emojiKey: Boolean=true,
     val languageKey: Boolean=true,
     val commaKey: Boolean=false,
-    val periodKey: Boolean=false,
+    val periodKey: Boolean=true,
     val font: String="Inter",
     val systemFontSize: Boolean=true,
     val fontSize: Int=100,
@@ -38,5 +38,7 @@ data class TypingOptions(
     /** iOS 26 look: rounded keyboard top, uniform rounder keys without shadow, blank space, grey ↵ return. */
     val ios26Style: Boolean=true,
     /** iOS Smart Punctuation: curly quotes/apostrophes and -- → — in prose fields. */
-    val smartPunctuation: Boolean=true
+    val smartPunctuation: Boolean=true,
+    /** iOS 26 Liquid Glass: translucent, blurred backdrop (Android 12+ with cross-window blur). */
+    val glassBackground: Boolean=true
 )

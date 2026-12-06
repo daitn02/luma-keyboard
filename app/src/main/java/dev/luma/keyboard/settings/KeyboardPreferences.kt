@@ -104,14 +104,14 @@ class SettingsStore(context: Context) {
 
 internal object OptionsCodec {
     fun encode(o: TypingOptions)=JSONObject().apply {
-        put("numberRow",o.numberRow);put("passwordNumberRow",o.passwordNumberRow);put("emojiKey",o.emojiKey);put("languageKey",o.languageKey)
+        put("layoutVersion",3);put("numberRow",o.numberRow);put("passwordNumberRow",o.passwordNumberRow);put("emojiKey",o.emojiKey);put("languageKey",o.languageKey)
         put("commaKey",o.commaKey);put("periodKey",o.periodKey);put("font",o.font);put("systemFontSize",o.systemFontSize);put("fontSize",o.fontSize);put("emojiSize",o.emojiSize)
         put("suggestionStrip",o.suggestionStrip);put("autoSpacePunctuation",o.autoSpacePunctuation);put("apostropheReturn",o.apostropheReturn)
         put("longPressSymbols",o.longPressSymbols);put("flickSymbols",o.flickSymbols);put("flickThreshold",o.flickThreshold);put("soundVolume",o.soundVolume)
         put("longPressDelay",o.longPressDelay);put("capsLock",o.capsLock);put("deleteGlideWord",o.deleteGlideWord)
         put("autoCorrection",o.autoCorrection);put("checkSpelling",o.checkSpelling);put("checkGrammar",o.checkGrammar);put("blockOffensive",o.blockOffensive);put("suggestWords",o.suggestWords)
         put("clipboardEnabled",o.clipboardEnabled);put("clipboardSuggestions",o.clipboardSuggestions);put("clipboardEntities",o.clipboardEntities);put("clipboardScreenshots",o.clipboardScreenshots)
-        put("voiceEnabled",o.voiceEnabled);put("smartTouch",o.smartTouch);put("trackpadDelay",o.trackpadDelay);put("directTyping",o.directTyping);put("ios26Style",o.ios26Style);put("smartPunctuation",o.smartPunctuation)
+        put("voiceEnabled",o.voiceEnabled);put("smartTouch",o.smartTouch);put("trackpadDelay",o.trackpadDelay);put("directTyping",o.directTyping);put("ios26Style",o.ios26Style);put("smartPunctuation",o.smartPunctuation);put("glassBackground",o.glassBackground)
     }.toString()
     fun decode(raw: String?): TypingOptions=runCatching {
         val j=JSONObject(raw ?: "{}");val d=TypingOptions()
@@ -120,5 +120,5 @@ internal object OptionsCodec {
             j.optBoolean("systemFontSize",true),j.optInt("fontSize",100).coerceIn(80,140),j.optInt("emojiSize",100).coerceIn(80,150),j.optBoolean("suggestionStrip",true),
             j.optBoolean("autoSpacePunctuation",false),j.optBoolean("apostropheReturn",true),j.optBoolean("longPressSymbols",false),j.optBoolean("flickSymbols",false),
             j.optInt("flickThreshold",24).coerceIn(12,48),j.optInt("soundVolume",25).coerceIn(0,100),j.optInt("longPressDelay",420).coerceIn(200,800),j.optBoolean("capsLock",true),j.optBoolean("deleteGlideWord",true),j.optBoolean("autoCorrection",false),j.optBoolean("checkSpelling",false),j.optBoolean("checkGrammar",false),j.optBoolean("blockOffensive",true),j.optBoolean("suggestWords",true))
-    }.map { o -> val j=JSONObject(raw ?: "{}");o.copy(clipboardEnabled=j.optBoolean("clipboardEnabled",false),clipboardSuggestions=j.optBoolean("clipboardSuggestions",true),clipboardEntities=j.optBoolean("clipboardEntities",true),clipboardScreenshots=j.optBoolean("clipboardScreenshots",false),voiceEnabled=j.optBoolean("voiceEnabled",true),smartTouch=j.optBoolean("smartTouch",true),trackpadDelay=j.optInt("trackpadDelay",350).coerceIn(150,800),directTyping=j.optBoolean("directTyping",true),ios26Style=j.optBoolean("ios26Style",true),smartPunctuation=j.optBoolean("smartPunctuation",true)) }.getOrDefault(TypingOptions())
+    }.map { o -> val j=JSONObject(raw ?: "{}");o.copy(clipboardEnabled=j.optBoolean("clipboardEnabled",false),clipboardSuggestions=j.optBoolean("clipboardSuggestions",true),clipboardEntities=j.optBoolean("clipboardEntities",true),clipboardScreenshots=j.optBoolean("clipboardScreenshots",false),voiceEnabled=j.optBoolean("voiceEnabled",true),smartTouch=j.optBoolean("smartTouch",true),trackpadDelay=j.optInt("trackpadDelay",350).coerceIn(150,800),directTyping=j.optBoolean("directTyping",true),ios26Style=j.optBoolean("ios26Style",true),smartPunctuation=j.optBoolean("smartPunctuation",true),glassBackground=j.optBoolean("glassBackground",true)).let { if(j.optInt("layoutVersion",1)<3) it.copy(commaKey=false,periodKey=true) else it } }.getOrDefault(TypingOptions())
 }

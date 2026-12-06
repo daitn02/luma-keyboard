@@ -256,8 +256,9 @@ class LumaInputMethodService : InputMethodService() {
             key=="SETTINGS" -> { session.finish();startActivity(Intent(this,SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));requestHideSelf(0) }
             key=="FINISH" -> session.finish()
             key=="CURSOR_START" -> { session.finish();beginTrackpad() }
-            key=="CURSOR_END" -> { trackpad=null;trackpadFallback=false;session.selectionChanged() }
+            key=="CURSOR_END" -> { trackpad=null;trackpadFallback=false;trackpadStale=false;session.selectionChanged() }
             key.startsWith("CURSOR:") -> moveTrackpad(key.substringAfter(':').toIntOrNull() ?: 0)
+            key.startsWith("CURSOR_V:") -> moveTrackpadLines(key.substringAfter(':').toIntOrNull() ?: 0)
             key.startsWith("EMOJI:") -> {
                 val emoji=key.substringAfter(':');session.insertEmoji(emoji)
                 if(!session.policy.noLearning) scope.launch { store.rememberEmoji(emoji) }
@@ -370,9 +371,22 @@ class LumaInputMethodService : InputMethodService() {
         val after=ic.getTextAfterCursor(window,0)?.toString() ?: return null
         return TrackpadCursor(before+selected+after,low-before.length,start,end)
     }
+    /**
+     * Line moves use the editor's own layout (arrow keys); the IME cannot know where lines wrap.
+     * Single-line fields ignore them so focus never jumps to another view. The text snapshot is
+     * refreshed on the next horizontal move because the caret position is now the editor's.
+     */
+    private fun moveTrackpadLines(lines: Int) {
+        if(lines==0 || !session.policy.multiline || session.policy.password)return
+        if(currentInputConnection==null)return
+        repeat(kotlin.math.abs(lines).coerceAtMost(12)) { sendDownUpKeyEvents(if(lines<0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) }
+        trackpad=null;trackpadStale=true
+    }
+    private var trackpadStale=false
     private fun moveTrackpad(steps: Int) {
         if(steps==0)return
         val ic=currentInputConnection ?: return
+        if(trackpadStale){trackpadStale=false;if(!trackpadFallback)trackpad=runCatching { snapshotTrackpad(ic) }.getOrNull()}
         val cursor=trackpad
         if(cursor!=null) {
             val target=cursor.move(steps)
@@ -625,7 +639,7 @@ class LumaInputMethodService : InputMethodService() {
         val tick=ImePerformance.beginKey()
         try { applyUi() } finally { ImePerformance.endSection(1,tick) }
     }
-    private var appliedStyle: Pair<Boolean,Boolean>?=null
+    private var appliedStyle: Pair<Boolean,Pair<Boolean,Boolean>>?=null
     /** iOS 26: rounded top corners (app shows through the IME window outside them) and a blurred backdrop where supported. */
     private fun applyGlass(enabled: Boolean) {
         val root=rootView ?: return
@@ -637,11 +651,11 @@ class LumaInputMethodService : InputMethodService() {
         root.clipToOutline=enabled;root.invalidateOutline()
         if(Build.VERSION.SDK_INT>=31) runCatching {
             val w=window?.window ?: return@runCatching
-            val blur=enabled && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled
+            val blur=preferences.options.glassBackground && getSystemService(android.view.WindowManager::class.java).isCrossWindowBlurEnabled
             w.setBackgroundBlurRadius(if(blur)(28*resources.displayMetrics.density).toInt() else 0)
             keyboard?.glass=blur
         }
-        if(Build.VERSION.SDK_INT<31 || !enabled)keyboard?.glass=false
+        if(Build.VERSION.SDK_INT<31 || !preferences.options.glassBackground)keyboard?.glass=false
         root.setBackgroundColor(keyboard?.surfaceColor ?: Color.TRANSPARENT)
         glassPanels()
     }
@@ -655,7 +669,7 @@ class LumaInputMethodService : InputMethodService() {
         if(translator!=null)translator?.updatePreferences(preferences)
         else keyboard?.updateState(if(session.policy.noLearning) preferences.copy(recentEmoji=emptyList()) else preferences,session.policy,session.shifted,session.capsLock)
         val dark=preferences.theme==KeyboardTheme.DARK || (preferences.theme==KeyboardTheme.SYSTEM && resources.configuration.uiMode and 0x30==0x20)
-        val style=dark to preferences.options.ios26Style
+        val style=dark to (preferences.options.ios26Style to preferences.options.glassBackground)
         if(appliedStyle!=style) { appliedDark=null;appliedStyle=style }
         if(appliedDark!=dark) { rootView?.setBackgroundColor(keyboard?.surfaceColor ?: if(dark) Color.rgb(51,51,51)else Color.rgb(213,215,223));applyGlass(preferences.options.ios26Style) }
         inkPanel?.setPalette(dark)

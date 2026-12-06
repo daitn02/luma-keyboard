@@ -112,6 +112,7 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 
 ## Trackpad phím cách kiểu iOS (yêu cầu chi tiết của user)
 - [x] Giữ Space vượt ngưỡng (cấu hình được) vào trackpad, layout không đổi; kéo ngang di con trỏ bằng setSelection theo grapheme (dấu Việt/emoji/ZWJ), tốc độ thích ứng theo vận tốc ngón; không chèn dấu cách khi đã vào trackpad; nhả tay thoát; đồng bộ vị trí với editor (ExtractedText/onUpdateSelection), có selection sẵn thì thu về con trỏ; fallback phím mũi tên khi InputConnection hạn chế. Test đoạn dài, tiếng Việt, Việt-Anh, dấu câu, emoji, ô có selection sẵn; native trên app nhắn tin/trình duyệt/ghi chú.
+  0.6.4: thêm kéo dọc lên/xuống dòng (iOS 2-D): ~26dp/dòng, gửi DPAD_UP/DOWN để editor tự tính dòng, chỉ ô nhiều dòng (ô một dòng bỏ qua để không nhảy focus); snapshot ngang làm mới sau khi đổi dòng. Native Redmi: kéo lên vào dòng trên, kéo xuống 1 dòng giữ cột ("Dyong hai"). Test trackpadMovesBetweenLines…
   Đã làm 0.6.0: engine/CursorTrackpad.kt (Graphemes, TrackpadMotion 9dp/ký tự, gain tới 4x, TrackpadCursor snapshot getSurroundingText/ExtractedText+setSelection, fallback DPAD); vuốt ngang trên Space vào trackpad ngay; ngưỡng giữ 150–800ms (mặc định 350) trong Lựa chọn ưu tiên; layout không đổi; CURSOR_END khi nhả/cancel. 127 unit (dấu Việt tổ hợp, ZWJ, cờ, Việt-Anh, chọn sẵn thu về). Native Redmi ô Gõ thử: vuốt chậm lùi 2 ký tự, vuốt nhanh về đầu, giữ+kéo phải 5 ký tự, không chèn dấu cách. Chưa thử native app nhắn tin/trình duyệt/ghi chú và ô có selection sẵn.
 
 ## Phản hồi người dùng (Facebook, 2026-12-06)
@@ -149,6 +150,13 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 - [ ] iOS: giữ Xóa lâu tăng tốc sang xóa theo từ.
 - [x] Tối ưu tìm emoji (0.6.3): từ khóa CLDR 45 Anh+Việt và ~60 nhóm từ chat (tim/tym, haha, huhu, cảm ơn, ok, nhậu…; scripts/prepare_emoji.py), chỉ mục từ đã bỏ dấu, xếp hạng khớp đúng > tiền tố > trong từ, cụm từ, ưu tiên đúng dấu ("chó"≠"cho"), emoji gần đây + phổ biến; ẩn biến thể màu da trừ khi hỏi; ô tìm hiện Telex/VNI đã ghép ("khocs"→"khóc") và tìm cả phím thô; giữ truy vấn sau khi chọn (chèn liên tiếp), báo "Không có emoji phù hợp". EmojiSearchTest 7 + KeyboardViewTest Telex; 165/165, lint 0 lỗi. Redmi: khóc/tym/cam on/không kết quả/chèn 🙏🙏 đạt (outputs/emoji-search-0.6.3-*.png).
 - [ ] iOS 27: thanh "Dán" sau khi sao chép — Luma đã có gợi ý dán văn bản/ảnh trên dải gợi ý; cân nhắc hiển thị xem trước nội dung (Android không cho biết app nguồn).
+
+## Phản hồi 2026-12-06 (sau 0.6.3)
+- [x] Hạ chiều cao mặc định không làm nhỏ phím: hàng quả cầu 66→50dp (−16dp), native Redmi 1133→1079px.
+- [x] Thiếu dấu chấm/phẩy ở giao diện nhắn tin: phím "," và "." mặc định bật hai bên phím cách (layoutVersion 2 migration), tắt được trong Lựa chọn ưu tiên. Native đã chụp (Luma-0.6.4-punct-keys.png).
+
+- [x] Chỉ giữ phím "." (user bỏ ","), migration layoutVersion 3.
+- [x] Tùy chọn "Nền kính mờ (Liquid Glass)" (mặc định bật) trong Giao diện; trên máy user Kiểu iOS 26 bị tắt nên mất kính — đã bật lại.
 
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.

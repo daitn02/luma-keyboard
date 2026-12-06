@@ -69,7 +69,8 @@ class IosKeyboardView(context: Context) : View(context) {
         var x: Float, var y: Float, var cursor: Boolean = false, var handled: Boolean = false,
         var alternatives: List<String> = emptyList(), var alternativeIndex: Int = 0, var job: Runnable? = null,
         val origin: String="",val physical: String=origin,var gliding: Boolean=false,var selectedValue: String=origin,var flicked: Boolean=false,var categoryDrag: Boolean=false,
-        var motion: TrackpadMotion?=null,var lastX: Float=startX,var lastTime: Long=0L)
+        var motion: TrackpadMotion?=null,var lastX: Float=startX,var lastTime: Long=0L,
+        var vertical: TrackpadMotion?=null,var lastY: Float=startY)
     private val presses = LinkedHashMap<Int, Press>()
     private val handler = Handler(Looper.getMainLooper())
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -131,7 +132,7 @@ class IosKeyboardView(context: Context) : View(context) {
     private val effectiveRowHeight get() = min((if(landscape)preferences.landscapeRowHeight.coerceIn(28,48) else preferences.rowHeight.coerceIn(42,76)).toFloat(),measuredRowLimit)
     /** Phone landscape (iPhone style): tool icons live in narrow side columns, so no footer row steals height. */
     private val sideTools get() = landscape && resources.configuration.smallestScreenWidthDp<600 && mode!=LayoutMode.EMOJI && !searching
-    private val footerHeight get() = (if(sideTools) 0f else if(landscape) 30f else if(translationMode)42f else 66f) * unit
+    private val footerHeight get() = (if(sideTools) 0f else if(landscape) 30f else if(translationMode)42f else 50f) * unit
     private var sideWidth=0f
     private val toolValues=setOf("LANG","TRANSLATE","CLIPBOARD","HANDWRITING","VOICE","CLOSE_TRANSLATION")
     private fun sideTool(key: DrawKey)=sideWidth>0 && key.value in toolValues && (key.bounds.right<=boardLeft+1 || key.bounds.left>=boardLeft+boardWidth-1)
@@ -526,12 +527,17 @@ class IosKeyboardView(context: Context) : View(context) {
                         rebuild();p.index=keys.indexOfFirst {it.value==p.origin}
                     } else if(p.cursor) {
                         val motion=p.motion ?: TrackpadMotion().also { p.motion=it;p.lastX=x;p.lastTime=event.eventTime }
-                        val steps=motion.steps((x-p.lastX)/dp,event.eventTime-p.lastTime)
-                        p.lastX=x;p.lastTime=event.eventTime
+                        val dt=event.eventTime-p.lastTime
+                        val steps=motion.steps((x-p.lastX)/dp,dt)
+                        // Vertical travel moves between lines (iOS trackpad is 2-D); one line per ~26dp, mild gain only.
+                        val vertical=p.vertical ?: TrackpadMotion(26f,2f).also { p.vertical=it;p.lastY=y }
+                        val lines=vertical.steps((y-p.lastY)/dp,dt)
+                        p.lastX=x;p.lastY=y;p.lastTime=event.eventTime
                         if(steps!=0) onKey("CURSOR:$steps")
+                        if(lines!=0) onKey("CURSOR_V:$lines")
                     } else if(p.origin=="SPACE" && !searching && !p.handled && abs(x-p.startX)>max(touchSlop.toFloat(),14*dp) && abs(x-p.startX)>abs(y-p.startY)*1.5f) {
                         // A clear horizontal slide on Space enters the trackpad immediately; no space is typed.
-                        startTrackpad(p);p.lastX=x;p.lastTime=event.eventTime;p.motion=TrackpadMotion()
+                        startTrackpad(p);p.lastX=x;p.lastY=y;p.lastTime=event.eventTime;p.motion=TrackpadMotion();p.vertical=TrackpadMotion(26f,2f)
                     } else if(p.alternatives.isNotEmpty()) {
                         val b=alternativeBounds(p);p.alternativeIndex=((x-b.left)/(b.width()/p.alternatives.size)).toInt().coerceIn(0,p.alternatives.lastIndex)
                     } else if(preferences.options.flickSymbols && !p.gliding && mode==LayoutMode.LETTERS && !searching && KeyboardLayout.symbolFor(p.physical)!=null && (p.flicked || (y-p.startY>preferences.options.flickThreshold*dp && abs(x-p.startX)<(y-p.startY)*.6f))) {
@@ -582,7 +588,7 @@ class IosKeyboardView(context: Context) : View(context) {
     }
     private fun startTrackpad(p: Press) {
         p.job?.let(handler::removeCallbacks)
-        onKey("CURSOR_START");p.cursor=true;p.handled=true;p.motion=TrackpadMotion();p.lastX=p.x;p.lastTime=android.os.SystemClock.uptimeMillis();onFeedback();announceForAccessibility("Điều khiển con trỏ")
+        onKey("CURSOR_START");p.cursor=true;p.handled=true;p.motion=TrackpadMotion();p.vertical=TrackpadMotion(26f,2f);p.lastX=p.x;p.lastY=p.y;p.lastTime=android.os.SystemClock.uptimeMillis();onFeedback();announceForAccessibility("Điều khiển con trỏ")
     }
     private fun activate(value: String) {
         if(value=="TOOLS" || value=="TOOLS_CLOSE") { toolsExpanded=value=="TOOLS";rebuild();invalidate();return }

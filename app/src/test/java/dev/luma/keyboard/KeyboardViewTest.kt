@@ -88,6 +88,17 @@ class KeyboardViewTest {
         assertTrue(moves.any { it>0 });assertTrue(moves.any { it<0 })
         keys.clear();event(view,MotionEvent.ACTION_DOWN,x,y);event(view,MotionEvent.ACTION_UP,x,y);assertEquals(listOf("SPACE"),keys)
     }
+    @Test fun trackpadMovesBetweenLinesWhenDraggingUpAndDown() {
+        val view=create();val keys=mutableListOf<String>();view.onKey={keys.add(it)}
+        val (x,y)=center(view,"Dấu cách. Giữ để di chuyển con trỏ")
+        event(view,MotionEvent.ACTION_DOWN,x,y)
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(430))
+        event(view,MotionEvent.ACTION_MOVE,x,y-60);event(view,MotionEvent.ACTION_MOVE,x,y-140)
+        event(view,MotionEvent.ACTION_MOVE,x,y+40);event(view,MotionEvent.ACTION_UP,x,y+40)
+        val lines=keys.filter { it.startsWith("CURSOR_V:") }.map { it.substringAfter(':').toInt() }
+        assertTrue("up then down: $keys",lines.any { it<0 } && lines.any { it>0 })
+        assertFalse(keys.contains("SPACE"));assertEquals("CURSOR_END",keys.last())
+    }
     @Test fun holdDeleteRepeatsAndStopsAfterRelease() {
         val view=create();val keys=mutableListOf<String>();view.onKey={keys.add(it)}
         val (x,y)=center(view,"Xóa")

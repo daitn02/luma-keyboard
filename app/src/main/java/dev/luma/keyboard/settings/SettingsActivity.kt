@@ -149,8 +149,11 @@ class SettingsActivity : ComponentActivity() {
                             Group("GIAO DIỆN") {
                                 Choices(KeyboardTheme.entries,prefs.theme,{ when(it) { KeyboardTheme.SYSTEM->"Tự động";KeyboardTheme.LIGHT->"Sáng";KeyboardTheme.DARK->"Tối" } }) { scope.launch { store.save(prefs.copy(theme=it)) } }
                             }
-                            Group("") { Toggle("Kiểu iOS 26",prefs.options.ios26Style) { scope.launch { store.save(prefs.copy(options=prefs.options.copy(ios26Style=it))) } } }
-                            Footnote("Khung bo góc, phím bo tròn không bóng, phím cách trống, Return dạng ↵ và nền mờ (Android 12+ nếu máy hỗ trợ làm mờ).")
+                            Group("") {
+                                Toggle("Kiểu iOS 26",prefs.options.ios26Style) { scope.launch { store.save(prefs.copy(options=prefs.options.copy(ios26Style=it))) } }
+                                Separator();Toggle("Nền kính mờ (Liquid Glass)",prefs.options.glassBackground) { scope.launch { store.save(prefs.copy(options=prefs.options.copy(glassBackground=it))) } }
+                            }
+                            Footnote("Kiểu iOS 26: khung bo góc, phím bo tròn không bóng, phím cách trống, Return dạng ↵. Nền kính mờ cho thấy mờ mờ nội dung phía sau bàn phím (Android 12+ nếu máy hỗ trợ); tắt để nền đặc, dễ nhìn hơn khi chơi game hoặc nền nhiều màu.")
                             Group("KÍCH THƯỚC") {
                                 Stepper("Chiều cao khi dựng dọc",prefs.rowHeight,42,76,2,"${prefs.rowHeight*100/54}%") { scope.launch { store.save(prefs.copy(rowHeight=it)) } }
                                 Separator()
