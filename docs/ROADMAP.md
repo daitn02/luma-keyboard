@@ -158,6 +158,9 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 - [x] Chỉ giữ phím "." (user bỏ ","), migration layoutVersion 3.
 - [x] Tùy chọn "Nền kính mờ (Liquid Glass)" (mặc định bật) trong Giao diện; trên máy user Kiểu iOS 26 bị tắt nên mất kính — đã bật lại.
 
+- [x] Bỏ cả phím "." theo user (hàng dưới 123·emoji·cách·↵), migration layoutVersion 4.
+- [~] Bảng dịch "nhiều bugs": đã sửa gạch chân bản dịch trong ô app và ô nguồn (ghi trực tiếp), kiểm luồng gõ/Xong/xóa/đóng trên OPPO. Còn chờ user chỉ rõ các lỗi khác; nghi vấn nháy vùng phím khi gõ trong bảng dịch.
+
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.
   Theo ảnh mẫu iPhone user gửi: phone landscape vùng phím giữa, lề hai bên 10.5% (40–110dp), quả cầu đầu hàng dưới và mic/ABC cuối hàng dưới, bỏ footer; Dịch/Clipboard/Viết tay thành icon ở lề; khe ngang 4.5, chữ 20. Ảnh outputs/Luma-0.6.0-landscape-before/after.png. Unit landscape căn giữa/lề/quả cầu cùng hàng Space đạt. Chưa có mic trong ảnh vì voice máy đang tắt; chưa kiểm tablet/OPPO.

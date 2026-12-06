@@ -18,7 +18,8 @@ import kotlinx.coroutines.*
 class KeyboardTranslator(
     context: Context,private val scope: CoroutineScope,private val keyboard: IosKeyboardView,
     private val currentField: ()->Long,private val decodePinyin: suspend (String)->List<String>,
-    private val compose: (String)->Boolean,private val commit: ()->Unit,private val closePanel: ()->Unit,
+    /** (previous host text, new host text) → written. False with a non-empty previous text means the app changed it. */
+    private val compose: (String,String)->Boolean,private val commit: ()->Unit,private val closePanel: ()->Unit,
     private val engine: TranslationEngine=LocalTranslationEngine(),
     private val cloud: CloudTranslationEngine=CloudTranslationEngine(context),
     private val settings: TranslationSettings=TranslationSettings(context)
@@ -62,7 +63,10 @@ class KeyboardTranslator(
     fun open(prefs: KeyboardPreferences,field: Long) {
         preferences=prefs;active=true;hostText="";detected=null
         info.imeOptions=EditorInfo.IME_FLAG_NO_ENTER_ACTION
-        session.reset(EditorPolicy(1));session.autoCap=prefs.autoCap;session.composeWords=true
+        // The source box is ordinary prose: same no-underline typing as the main keyboard when enabled.
+        info.inputType=android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+        session.directWrite=prefs.options.directTyping
+        session.reset(EditorPolicy(info.inputType,info.imeOptions));session.autoCap=prefs.autoCap;session.composeWords=true
         session.doubleSpace=prefs.doubleSpace;session.language=prefs.language
         session.refreshCaps()
         val savedSource=settings.source?.takeIf {TranslationLanguages.known(it) || it==TranslationLanguages.AUTO && settings.onlineReady}
@@ -137,7 +141,8 @@ class KeyboardTranslator(
     }
     private fun setHost(text: String) {
         if(text==hostText || draft.field!=currentField())return
-        if(compose(text))hostText=text
+        if(compose(hostText,text))hostText=text
+        else if(hostText.isNotEmpty()) hostCommitted()
     }
     private fun translate(debounce: Boolean) {
         job?.cancel()
@@ -172,7 +177,7 @@ class KeyboardTranslator(
         }
     }
     private fun clearSource() {
-        mutate {session.reset(EditorPolicy(1));view.editor.text?.clear()};raw="";conversion++;conversionJob?.cancel();choices=emptyList();keyboard.setCandidates(emptyList())
+        mutate {session.reset(EditorPolicy(info.inputType,info.imeOptions));view.editor.text?.clear()};raw="";conversion++;conversionJob?.cancel();choices=emptyList();keyboard.setCandidates(emptyList())
     }
     /** Keep the translation in the app's field and start a fresh source. */
     private fun done() {

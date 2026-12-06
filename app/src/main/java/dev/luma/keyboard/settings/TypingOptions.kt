@@ -7,7 +7,7 @@ data class TypingOptions(
     val emojiKey: Boolean=true,
     val languageKey: Boolean=true,
     val commaKey: Boolean=false,
-    val periodKey: Boolean=true,
+    val periodKey: Boolean=false,
     val font: String="Inter",
     val systemFontSize: Boolean=true,
     val fontSize: Int=100,

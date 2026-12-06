@@ -71,7 +71,7 @@ class TranslationTest {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
         val keys=IosKeyboardView(activity);val composed=mutableListOf<String>();var commits=0;var field=3L
         val cloud=FakeCloud(activity,up=false)
-        val controller=KeyboardTranslator(activity,scope,keys,{field},{emptyList()},{composed.add(it);true},{commits++},{},fakeEngine(),cloud)
+        val controller=KeyboardTranslator(activity,scope,keys,{field},{emptyList()},{_,text->composed.add(text);true},{commits++},{},fakeEngine(),cloud)
         activity.setContentView(LinearLayout(activity).apply {orientation=LinearLayout.VERTICAL;addView(controller.view);addView(keys)})
         controller.open(KeyboardPreferences(autoCap=false),field)
         shadowOf(Looper.getMainLooper()).idle()
@@ -97,7 +97,7 @@ class TranslationTest {
         val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
         val keys=IosKeyboardView(activity);val composed=mutableListOf<String>();val field=1L
         val cloud=FakeCloud(activity,up=true)
-        val controller=KeyboardTranslator(activity,scope,keys,{field},{emptyList()},{composed.add(it);true},{},{},fakeEngine(),cloud,settings)
+        val controller=KeyboardTranslator(activity,scope,keys,{field},{emptyList()},{_,text->composed.add(text);true},{},{},fakeEngine(),cloud,settings)
         activity.setContentView(LinearLayout(activity).apply {orientation=LinearLayout.VERTICAL;addView(controller.view);addView(keys)})
         controller.open(KeyboardPreferences(autoCap=false),field);shadowOf(Looper.getMainLooper()).idle()
         "chao".forEach {controller.handle(it.toString())};shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(1))

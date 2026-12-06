@@ -420,19 +420,48 @@ class LumaInputMethodService : InputMethodService() {
         if(!session.policy.compose || session.policy.noLearning)return
         val keys=keyboard ?: return;val root=rootView ?: return
         learningContext.reset();session.finish();clearConversion();showLetters();captureAllowed=false
-        val controller=dev.luma.keyboard.translation.KeyboardTranslator(this,scope,keys,{generation},{raw -> withContext(worker) {runCatching {val decoder=pinyin ?: PinyinDecoder().also {pinyin=it};if(decoder.initialize(this@LumaInputMethodService))decoder.search(raw).map {it.text}else emptyList()}.getOrDefault(emptyList())}},{text ->
+        val controller=dev.luma.keyboard.translation.KeyboardTranslator(this,scope,keys,{generation},{raw -> withContext(worker) {runCatching {val decoder=pinyin ?: PinyinDecoder().also {pinyin=it};if(decoder.initialize(this@LumaInputMethodService))decoder.search(raw).map {it.text}else emptyList()}.getOrDefault(emptyList())}},{old,text ->
             if(!session.policy.compose || session.policy.noLearning)false
-            else {editorPort.batchEdit {
-                if(session.compositionText.isEmpty() && text.isNotEmpty()) {val before=editorPort.beforeCursor(1);if(before.isNotEmpty() && !before[0].isWhitespace())session.insertLiteral(" ")}
-                session.offerWord(text)
-            };true}
+            else if(preferences.options.directTyping && translationDirect) {
+                // Same as typing: no composing underline; the translation is rewritten in place.
+                val ok=replaceTranslation(old,text)
+                if(!ok && old.isEmpty())translationDirect=false
+                ok || old.isEmpty() && composeTranslation(text)
+            }
+            else composeTranslation(text)
         },{session.finish()},{showLetters();updateUi();requestAdvice()})
-        translator=controller
+        translator=controller;translationDirect=true
         val container=android.widget.LinearLayout(this).apply {orientation=android.widget.LinearLayout.VERTICAL}
         translationContainer=container;root.removeView(keys)
         container.addView(controller.view,android.widget.LinearLayout.LayoutParams(-1,-2));container.addView(keys,android.widget.LinearLayout.LayoutParams(-1,-2))
         root.addView(container,FrameLayout.LayoutParams(-1,-2))
         controller.open(preferences,generation);updateUi()
+    }
+    private var translationDirect=true
+    private fun composeTranslation(text: String): Boolean {
+        editorPort.batchEdit {
+            if(session.compositionText.isEmpty() && text.isNotEmpty()) {val before=editorPort.beforeCursor(1);if(before.isNotEmpty() && !before[0].isWhitespace())session.insertLiteral(" ")}
+            session.offerWord(text)
+        };return true
+    }
+    /** Replace exactly the translation this panel wrote last; refuse if the app changed the text before the cursor. */
+    private fun replaceTranslation(old: String,new: String): Boolean {
+        val ic=currentInputConnection ?: return false
+        if(session.policy.raw || session.policy.password)return false
+        ic.beginBatchEdit()
+        try {
+            if(old.isEmpty()) {
+                if(new.isEmpty())return true
+                ic.finishComposingText()
+                val before=ic.getTextBeforeCursor(1,0)?.toString().orEmpty()
+                return ic.commitText((if(before.isNotEmpty() && !before[0].isWhitespace())" " else "")+new,1)
+            }
+            if(ic.getTextBeforeCursor(old.length,0)?.toString()!=old)return false
+            var keep=old.commonPrefixWith(new).length
+            if(keep>0 && Character.isHighSurrogate(old[keep-1]))keep--
+            if(old.length>keep && !ic.deleteSurroundingText(old.length-keep,0))return false
+            return new.length==keep || ic.commitText(new.substring(keep),1)
+        } finally { ic.endBatchEdit() }
     }
     private fun closeTranslation() {
         val controller=translator ?: return;translator=null;controller.close()
