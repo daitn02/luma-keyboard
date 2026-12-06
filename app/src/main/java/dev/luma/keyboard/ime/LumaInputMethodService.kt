@@ -177,7 +177,16 @@ class LumaInputMethodService : InputMethodService() {
         adviceRaw="";advice=WordAdvice(emptyList());lastShiftAt=0;keyboard?.resetTouchState();updateUi()
     }
     override fun onStartInputView(info: EditorInfo?,restarting: Boolean) {
-        super.onStartInputView(info,restarting);session.refreshCaps();updateUi();requestAdvice()
+        super.onStartInputView(info,restarting);hideSystemImeNavBar();session.refreshCaps();updateUi();requestAdvice()
+    }
+    /**
+     * Some OEMs (ColorOS) draw the system "IME navigation bar" (⌄ hide + switcher) under the keyboard with gesture
+     * navigation. Android 16 lets the IME ask to hide that caption bar; back gestures still dismiss the keyboard and
+     * Luma has its own globe. Older releases ignore the request.
+     */
+    private fun hideSystemImeNavBar() {
+        if(Build.VERSION.SDK_INT<36)return
+        runCatching { window?.window?.insetsController?.hide(android.view.WindowInsets.Type.captionBar()) }
     }
     override fun onFinishInput() { learningContext.reset();voice?.close();generation++;inkRequest++;session.finish();clearConversion();keyboard?.resetTouchState();super.onFinishInput() }
     override fun onFinishInputView(finishingInput: Boolean) { learningContext.reset();captureAllowed=false;showLetters();inkRequest++;session.finish();clearConversion();keyboard?.resetTouchState();super.onFinishInputView(finishingInput) }
