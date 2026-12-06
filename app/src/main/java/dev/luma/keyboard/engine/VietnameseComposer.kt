@@ -191,6 +191,9 @@ class VietnameseComposer {
             // ưu is formed on the first u, rather than turning uu into uư.
             for(i in word.length-2 downTo 0)if(base(word[i])=='u' && word[i+1].lowercaseChar()=='u' &&
                 followingVowel(word,i)=='u' && !(i>0 && word[i-1].lowercaseChar()=='q'))return i
+            // Open "ua" takes the horn on u: chuaw/luawr/vuawf → chưa/lửa/vừa (uă only exists after q: quaw → quă).
+            if(word.length>=2 && base(word[word.length-2])=='u' && base(word[word.length-1])=='a' &&
+                !(word.length>=3 && word[word.length-3].lowercaseChar()=='q'))return word.length-2
             for(i in word.length-1 downTo 0) {
                 val following=followingVowel(word,i) ?: continue
                 when(base(word[i])) {

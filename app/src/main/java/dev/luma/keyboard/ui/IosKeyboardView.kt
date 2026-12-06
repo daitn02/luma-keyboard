@@ -205,7 +205,7 @@ class IosKeyboardView(context: Context) : View(context) {
         // Case 2 (suggestions on): one ⋯ button at the right end (where iOS 26 puts its strip tool), suggestions share the rest.
         val start=boardLeft;val area=boardWidth-toolButtonWidth
         if(foldTools)header.add(DrawKey("TOOLS","⋯",RectF(boardLeft+area,0f,boardLeft+boardWidth,topHeight),true))
-        if(ios26 && candidates.isEmpty() && preedit.isBlank() && preferences.recentEmoji.isNotEmpty() && !policy.password) {
+        if(preferences.options.recentEmojiStrip && candidates.isEmpty() && preedit.isBlank() && preferences.recentEmoji.isNotEmpty() && !policy.password) {
             // iOS 26: an empty strip offers recent emoji instead of blank cells.
             val emoji=preferences.recentEmoji.take(8);val cell=area/8
             emoji.forEachIndexed { i,e -> header.add(DrawKey("EMOJI:$e",e,RectF(start+i*cell,0f,start+(i+1)*cell,topHeight))) }
@@ -349,7 +349,7 @@ class IosKeyboardView(context: Context) : View(context) {
             drawSearchField(canvas,rect,searchText.takeLast(24).ifBlank { "Tìm emoji" })
             if(query.isNotBlank() && emojiResults.isEmpty() && repository!=null)text(canvas,"Không có emoji phù hợp",boardLeft+boardWidth/2,topHeight+rowHeight/2,14f,foregroundColor)
         }
-        if(suggestionVisible && !(toolsExpanded && foldTools) && candidates.size<=3 && !(ios26 && candidates.isEmpty() && preedit.isBlank() && preferences.recentEmoji.isNotEmpty() && !policy.password)) {
+        if(suggestionVisible && !(toolsExpanded && foldTools) && candidates.size<=3 && !(preferences.options.recentEmojiStrip && candidates.isEmpty() && preedit.isBlank() && preferences.recentEmoji.isNotEmpty() && !policy.password)) {
             // Dividers stay put even with fewer (or no) suggestions, like iOS.
             paint.color=if(dark)Color.argb(70,255,255,255)else Color.argb(45,0,0,0)
             val top=topHeight*.25f;val bottom=topHeight*.75f;val start=boardLeft;val area=boardWidth-toolButtonWidth
@@ -594,6 +594,7 @@ class IosKeyboardView(context: Context) : View(context) {
         p.job?.let(handler::removeCallbacks)
         onKey("CURSOR_START");p.cursor=true;p.handled=true;p.motion=TrackpadMotion();p.vertical=TrackpadMotion(26f,2f);p.lastX=p.x;p.lastY=p.y;p.lastTime=android.os.SystemClock.uptimeMillis();onFeedback();announceForAccessibility("Điều khiển con trỏ")
     }
+    private var typedInSymbols=false
     private fun activate(value: String) {
         if(value=="TOOLS" || value=="TOOLS_CLOSE") { toolsExpanded=value=="TOOLS";rebuild();invalidate();return }
         // Any other key (typing, a tool, a suggestion) folds the tools back into the ⋯ button.
@@ -612,12 +613,19 @@ class IosKeyboardView(context: Context) : View(context) {
             }
             value.startsWith("CATEGORY_") -> { query="";val current=availableGroups.indexOf(group);group=availableGroups[(current+if(value.endsWith("NEXT")) 1 else availableGroups.size-1)%availableGroups.size];page=0;updateEmoji();rebuild();announceForAccessibility(repository?.groups?.getOrNull(group).orEmpty()) }
             value.startsWith("PAGE_") -> { val count=max(1,ceil(emojiResults.size/emojiCapacity.toFloat()).toInt());page=(page+if(value.endsWith("NEXT")) 1 else count-1)%count;rebuild() }
-            value=="MODE" -> { mode=if(mode==LayoutMode.LETTERS) LayoutMode.NUMBERS else LayoutMode.LETTERS;rebuild();requestLayout() }
+            value=="MODE" -> { mode=if(mode==LayoutMode.LETTERS) LayoutMode.NUMBERS else LayoutMode.LETTERS;typedInSymbols=false;rebuild();requestLayout() }
             value=="SYMBOLS" -> { mode=if(mode==LayoutMode.SYMBOLS) LayoutMode.NUMBERS else LayoutMode.SYMBOLS;rebuild() }
             searching && value=="DELETE" -> { query=query.dropLast(1);updateEmoji();rebuild() }
             searching && (value.length==1 || value=="SPACE") -> { query+=if(value=="SPACE") " " else value;updateEmoji();rebuild() }
             searching && value=="RETURN" -> { mode=LayoutMode.EMOJI;searching=false;rebuild();requestLayout() }
-            else -> { onKey(value);if(value=="'" && preferences.options.apostropheReturn && mode!=LayoutMode.LETTERS) { mode=LayoutMode.LETTERS;rebuild();requestLayout() } }
+            else -> {
+                onKey(value)
+                val symbols=mode==LayoutMode.NUMBERS || mode==LayoutMode.SYMBOLS
+                if(value=="'" && preferences.options.apostropheReturn && mode!=LayoutMode.LETTERS) { mode=LayoutMode.LETTERS;typedInSymbols=false;rebuild();requestLayout() }
+                // iPhone: after typing something on 123/#+=, Space returns to the letters (Space alone stays).
+                else if(symbols && value=="SPACE" && typedInSymbols) { mode=LayoutMode.LETTERS;typedInSymbols=false;rebuild();requestLayout() }
+                else if(symbols && (value.length==1 || value.startsWith("LITERAL:"))) typedInSymbols=true
+            }
         }
         invalidate();sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }

@@ -99,6 +99,16 @@ class KeyboardViewTest {
         assertTrue("up then down: $keys",lines.any { it<0 } && lines.any { it>0 })
         assertFalse(keys.contains("SPACE"));assertEquals("CURSOR_END",keys.last())
     }
+    @Test fun spaceAfterASymbolReturnsToLettersButSpaceAloneStays() {
+        val view=create();val keys=mutableListOf<String>();view.onKey={keys.add(it)}
+        fun tap(label: String){ val (x,y)=center(view,label);event(view,MotionEvent.ACTION_DOWN,x,y);event(view,MotionEvent.ACTION_UP,x,y) }
+        fun labels()=(0..100).mapNotNull { view.accessibilityNodeProvider.createAccessibilityNodeInfo(it)?.text?.toString() }
+        tap("123");assertTrue("numbers shown","1" in labels())
+        tap("Dấu cách. Giữ để di chuyển con trỏ");assertTrue("space alone keeps numbers","1" in labels())
+        tap("?");tap("Dấu cách. Giữ để di chuyển con trỏ")
+        assertFalse("back to letters","1" in labels());assertTrue("q" in labels() || "Q" in labels())
+        assertEquals(listOf("SPACE","?","SPACE"),keys)
+    }
     @Test fun holdDeleteRepeatsAndStopsAfterRelease() {
         val view=create();val keys=mutableListOf<String>();view.onKey={keys.add(it)}
         val (x,y)=center(view,"Xóa")

@@ -165,6 +165,14 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 
 - [x] Nút Dịch/Clipboard "vô duyên" trên hàng số: chuyển hết xuống hàng dưới cạnh quả cầu như iPhone, bỏ hàng nút trên/nút ⊞ (0.6.6). Native OPPO đạt.
 
+- [x] Trackpad kéo mạnh làm con trỏ biến mất: nguyên nhân DPAD lên/xuống ở dòng đầu/cuối chuyển focus ra ngoài ô. 0.6.7 tính dòng trên snapshot + chặn mép; unit đạt; native OPPO: kéo lên/xuống cực mạnh giữ đúng cột, dừng ở đầu/cuối, vuốt ngang 30–150ms vẫn ở đúng ô (focus không đổi), chữ gõ sau đó vào đúng ô. Hạn chế: dòng tự xuống (soft wrap) trong đoạn dài được coi là cùng một dòng.
+
+- [x] Góp ý FB: "chuaw" ra "chuă" → sửa hornTarget (ua mở → ưa, trừ sau q); test hornAfterOpenUaLandsOnU.
+- [x] Góp ý FB: muốn xóa hàng emoji đề xuất → tùy chọn mặc định tắt.
+- [ ] Góp ý FB: bàn phím "dịch lên trên quá" trên máy điều hướng 3 nút — ảnh cho thấy bật hàng số + hàng emoji + hàng công cụ + thanh 3 nút; cần ảnh/thông tin máy để xác định có khoảng trống thừa không.
+
+- [x] Góp ý: gõ ký tự bên bàn phím số rồi bấm cách phải tự về bàn phím chữ (iPhone) — 0.6.7, native OPPO đạt.
+
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.
   Theo ảnh mẫu iPhone user gửi: phone landscape vùng phím giữa, lề hai bên 10.5% (40–110dp), quả cầu đầu hàng dưới và mic/ABC cuối hàng dưới, bỏ footer; Dịch/Clipboard/Viết tay thành icon ở lề; khe ngang 4.5, chữ 20. Ảnh outputs/Luma-0.6.0-landscape-before/after.png. Unit landscape căn giữa/lề/quả cầu cùng hàng Space đạt. Chưa có mic trong ảnh vì voice máy đang tắt; chưa kiểm tablet/OPPO.

@@ -94,4 +94,9 @@ class VietnameseComposerTest {
             }
         } }
     }
+    @Test fun hornAfterOpenUaLandsOnU() {
+        check(InputLanguage.TELEX,"chuaw" to "chưa","luawr" to "lửa","vuawf" to "vừa","muaw" to "mưa","cuawr" to "cửa","Chuaw" to "Chưa",
+            "chuwa" to "chưa","quaw" to "quă","quawng" to "quăng","chuaww" to "chuaw")
+        check(InputLanguage.VNI,"chua7" to "chưa","lua73" to "lửa")
+    }
 }

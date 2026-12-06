@@ -48,8 +48,34 @@ class TrackpadCursor(private val text: String,val base: Int,selectionStart: Int,
     val position get()=base+index
     /** True when the cursor reached the end of the snapshot but the editor may have more text beyond it. */
     var atSnapshotEdge=false;private set
+    private var column=-1
+    /**
+     * Line moves on the snapshot itself (hard line breaks): never leave the field the way arrow keys do at the
+     * first/last line, where Android moves focus to another view and the caret "disappears". Stops at the ends.
+     */
+    fun moveLines(lines: Int): Int {
+        if(lines==0)return position
+        if(collapsing){collapsing=false;if(lines<0)index=startRelative}
+        fun lineStart(i: Int)=if(i<=0)0 else text.lastIndexOf('\n',i-1)+1
+        fun lineEnd(i: Int)=text.indexOf('\n',i).let { if(it<0)text.length else it }
+        if(column<0)column=index-lineStart(index)
+        var i=index
+        repeat(kotlin.math.abs(lines)) {
+            if(lines<0) {
+                val start=lineStart(i);if(start==0)return@repeat
+                val previous=lineStart(start-1);i=minOf(previous+column,start-1)
+            } else {
+                val end=lineEnd(i);if(end>=text.length)return@repeat
+                val next=end+1;i=minOf(next+column,lineEnd(next))
+            }
+        }
+        index=Graphemes.move(text,i,0)
+        atSnapshotEdge=false
+        return position
+    }
     fun move(steps: Int): Int {
         if(steps==0)return position
+        column=-1
         if(collapsing){collapsing=false;if(steps<0)index=startRelative}
         index=Graphemes.move(text,index,steps)
         atSnapshotEdge=index==0 && base>0 || index==text.length

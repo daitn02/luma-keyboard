@@ -387,9 +387,10 @@ class LumaInputMethodService : InputMethodService() {
      */
     private fun moveTrackpadLines(lines: Int) {
         if(lines==0 || !session.policy.multiline || session.policy.password)return
-        if(currentInputConnection==null)return
-        repeat(kotlin.math.abs(lines).coerceAtMost(12)) { sendDownUpKeyEvents(if(lines<0) KeyEvent.KEYCODE_DPAD_UP else KeyEvent.KEYCODE_DPAD_DOWN) }
-        trackpad=null;trackpadStale=true
+        val ic=currentInputConnection ?: return
+        val cursor=trackpad ?: runCatching { snapshotTrackpad(ic) }.getOrNull()?.also { trackpad=it } ?: return
+        val target=cursor.moveLines(lines)
+        if(ic.setSelection(target,target)){selectionStart=target;selectionEnd=target}
     }
     private var trackpadStale=false
     private fun moveTrackpad(steps: Int) {
@@ -407,8 +408,13 @@ class LumaInputMethodService : InputMethodService() {
             }
             trackpad=null;trackpadFallback=true
         }
-        // Restricted editors (terminals, games, some web views): arrow keys never edit text.
-        repeat(kotlin.math.abs(steps).coerceAtMost(40)) { session.move(if(steps<0) -1 else 1) }
+        // Restricted editors (terminals, games, some web views): arrow keys never edit text. Stop at the text ends so
+        // an arrow key never moves focus out of the field (the caret would vanish).
+        repeat(kotlin.math.abs(steps).coerceAtMost(40)) {
+            val edge=if(steps<0) ic.getTextBeforeCursor(1,0) else ic.getTextAfterCursor(1,0)
+            if(edge!=null && edge.isEmpty())return
+            session.move(if(steps<0) -1 else 1)
+        }
     }
     private fun clearConversion() {
         clearTouchPriors()

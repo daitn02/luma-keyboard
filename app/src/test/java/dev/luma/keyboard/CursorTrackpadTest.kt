@@ -43,4 +43,13 @@ class CursorTrackpadTest {
         val left=TrackpadCursor(text,100,104,107);assertEquals(103,left.move(-1))
         val clamp=TrackpadCursor(text,0,0,0);assertEquals(0,clamp.move(-5));assertEquals(text.length,clamp.move(50));assertTrue(clamp.atSnapshotEdge)
     }
+    @Test fun lineMovesKeepTheColumnAndStopAtTheEndsInsteadOfLeavingTheField() {
+        val text="Dòng một\nhai\nDòng ba dài hơn"
+        val c=TrackpadCursor(text,0,text.length,text.length)
+        val upOne=c.moveLines(-1);assertEquals(text.indexOf("hai")+3,upOne)          // column clamps to the short line
+        val upTwo=c.moveLines(-1);assertEquals(text.indexOf("\n"),upTwo)               // sticky column (end of line 1)
+        assertEquals(upTwo,c.moveLines(-50))                                           // hard stop: no focus jump
+        val down=c.moveLines(80);assertTrue(down<=text.length);assertTrue(down>text.lastIndexOf('\n'))
+        val single=TrackpadCursor("one line",0,3,3);assertEquals(3,single.moveLines(5));assertEquals(3,single.moveLines(-5))
+    }
 }

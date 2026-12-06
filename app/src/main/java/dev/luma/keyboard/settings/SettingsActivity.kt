@@ -194,7 +194,8 @@ class SettingsActivity : ComponentActivity() {
                             Group("ĐỀ XUẤT") {
                                 Toggle("Đề xuất từ",o.suggestWords) { scope.launch { store.save(prefs.copy(options=o.copy(suggestWords=it))) } };Separator()
                                 Toggle("Dải gợi ý",o.suggestionStrip) { scope.launch { store.save(prefs.copy(options=o.copy(suggestionStrip=it))) } };Separator()
-                                Toggle("Ẩn từ phản cảm phổ biến",o.blockOffensive) { scope.launch { store.save(prefs.copy(options=o.copy(blockOffensive=it))) } }
+                                Toggle("Ẩn từ phản cảm phổ biến",o.blockOffensive) { scope.launch { store.save(prefs.copy(options=o.copy(blockOffensive=it))) } };Separator()
+                                Toggle("Emoji gần đây khi chưa có gợi ý",o.recentEmojiStrip) { scope.launch { store.save(prefs.copy(options=o.copy(recentEmojiStrip=it))) } }
                             }
                         } else if(screen==11) {
                             DictionarySettings(prefs.language.glideTag ?: prefs.language.tag.substringBefore('-'))

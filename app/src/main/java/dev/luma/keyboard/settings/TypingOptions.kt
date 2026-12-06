@@ -40,5 +40,7 @@ data class TypingOptions(
     /** iOS Smart Punctuation: curly quotes/apostrophes and -- → — in prose fields. */
     val smartPunctuation: Boolean=true,
     /** iOS 26 Liquid Glass: translucent, blurred backdrop (Android 12+ with cross-window blur). */
-    val glassBackground: Boolean=true
+    val glassBackground: Boolean=true,
+    /** Recent emoji in an empty suggestion strip (iOS 26 style). Off by default. */
+    val recentEmojiStrip: Boolean=false
 )
