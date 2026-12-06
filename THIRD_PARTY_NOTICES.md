@@ -7,6 +7,7 @@ Mỗi tài sản/dependency có giấy phép riêng. Giữ bản license/NOTICE 
 | AOSP PinyinIME và từ điển | https://android.googlesource.com/platform/packages/inputmethods/PinyinIME | Apache2.0; AOSP-PINYIN-NOTICE và headers native |
 | wordfreq, Robyn Speer | https://github.com/rspeer/wordfreq | Mã công cụ Apache2.0; dữ liệu dẫn xuất CC-BY-SA4.0. WORDFREQ-NOTICE giữ attribution/nguồn; corpus assets/glide được trích/rút gọn cho Luma |
 | Unicode emoji data | https://unicode.org/Public/emoji/15.1/emoji-test.txt | Unicode license; emoji hiển thị bằng font Android |
+| Unicode CLDR 45 emoji annotations (en, vi) | https://github.com/unicode-org/cldr/tree/release-45/common/annotations | Unicode License v3; từ khóa tìm emoji trong assets/emoji.tsv |
 | Inter | https://github.com/google/fonts/tree/main/ofl/inter | SIL-OFL1.1 |
 | VietASR model | https://huggingface.co/zzasdf/viet_iter3_pseudo_label | Apache2.0 theo nguồn; VOICE-NOTICE |
 | Zipformer int8 conversion | https://huggingface.co/csukuangfj/sherpa-onnx-zipformer-vi-int8-2025-04-20 | Không đổi trọng số/tên model; repackZIP cùng Silero cho Android |

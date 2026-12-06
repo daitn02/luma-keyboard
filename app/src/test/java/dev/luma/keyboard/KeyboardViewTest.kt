@@ -234,6 +234,19 @@ class KeyboardViewTest {
         val (_,y)=center(view,"Tìm emoji");assertTrue(y<100)
         tap("ABC");assertEquals(dev.luma.keyboard.ui.LayoutMode.LETTERS,view.mode)
     }
+    @Test fun emojiSearchUnderstandsTelexKeysAndKeepsQueryAfterPick() {
+        val view=create();view.repository=dev.luma.keyboard.emoji.EmojiRepository.load(RuntimeEnvironment.getApplication())
+        val emitted=mutableListOf<String>();view.onKey={emitted.add(it)}
+        fun tap(label: String) { val (x,y)=center(view,label);event(view,MotionEvent.ACTION_DOWN,x,y);event(view,MotionEvent.ACTION_UP,x,y) }
+        fun layout() { view.measure(View.MeasureSpec.makeMeasureSpec(786,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(1400,View.MeasureSpec.AT_MOST));view.layout(0,0,view.measuredWidth,view.measuredHeight) }
+        fun results()=(0..100).mapNotNull { view.accessibilityNodeProvider.createAccessibilityNodeInfo(it) }.filter { it.text?.toString()?.firstOrNull()?.isLetter()==false && it.text.length<=8 }.map { it.text.toString() }
+        tap("Emoji");layout();tap("Tìm emoji");layout()
+        for(c in "khocs")tap(c.toString())
+        assertEquals("😭",results().first())
+        tap("😭");tap("😭")
+        assertEquals(listOf("EMOJI:😭","EMOJI:😭"),emitted.filter { it.startsWith("EMOJI:") })
+        assertEquals("😭",results().first())
+    }
     @Test fun emojiCategoryTabsSwitchContentAndHorizontalDragDoesNotInsertText() {
         val view=create();val out=mutableListOf<String>();view.onKey=out::add
         val entries=listOf(1 to "😀",2 to "👋",4 to "🐵",5 to "🍇",6 to "🌍",7 to "🎃",8 to "👓",9 to "🏧",10 to "🏁")

@@ -147,6 +147,7 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 - [ ] iOS: Hiển thị dự đoán trong dòng (chữ mờ ở ô nhập, Space/Tab chấp nhận).
 - [ ] iOS: Gõ đa ngôn ngữ (Việt + Anh không cần đổi bàn phím, gợi ý/sửa theo cả hai).
 - [ ] iOS: giữ Xóa lâu tăng tốc sang xóa theo từ.
+- [x] Tối ưu tìm emoji (0.6.3): từ khóa CLDR 45 Anh+Việt và ~60 nhóm từ chat (tim/tym, haha, huhu, cảm ơn, ok, nhậu…; scripts/prepare_emoji.py), chỉ mục từ đã bỏ dấu, xếp hạng khớp đúng > tiền tố > trong từ, cụm từ, ưu tiên đúng dấu ("chó"≠"cho"), emoji gần đây + phổ biến; ẩn biến thể màu da trừ khi hỏi; ô tìm hiện Telex/VNI đã ghép ("khocs"→"khóc") và tìm cả phím thô; giữ truy vấn sau khi chọn (chèn liên tiếp), báo "Không có emoji phù hợp". EmojiSearchTest 7 + KeyboardViewTest Telex; 165/165, lint 0 lỗi. Redmi: khóc/tym/cam on/không kết quả/chèn 🙏🙏 đạt (outputs/emoji-search-0.6.3-*.png).
 - [ ] iOS 27: thanh "Dán" sau khi sao chép — Luma đã có gợi ý dán văn bản/ảnh trên dải gợi ý; cân nhắc hiển thị xem trước nội dung (Android không cho biết app nguồn).
 
 ## Bàn phím ngang gọn như iPhone

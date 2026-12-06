@@ -164,8 +164,10 @@ class IosKeyboardView(context: Context) : View(context) {
         }
         if(policy.password) { searching = false; if(mode == LayoutMode.EMOJI) mode = LayoutMode.LETTERS }
         if(resize || policyChanged || languageChanged || glideChanged || configChanged) requestLayout()
-        if(recentsChanged && mode==LayoutMode.EMOJI) updateEmoji()
-        if(resize || policyChanged || languageChanged || glideChanged || configChanged || (recentsChanged && mode==LayoutMode.EMOJI)) rebuild()
+        // Search results keep their order after a pick, so tapping the same spot twice inserts the same emoji.
+        val refreshEmoji=recentsChanged && mode==LayoutMode.EMOJI && query.isBlank()
+        if(refreshEmoji) updateEmoji()
+        if(resize || policyChanged || languageChanged || glideChanged || configChanged || refreshEmoji) rebuild()
         invalidate()
     }
     fun setCandidates(words: List<String>,raw: String="",ids: List<String> = words) {
@@ -339,7 +341,8 @@ class IosKeyboardView(context: Context) : View(context) {
             if(emojiResults.isEmpty()) text(canvas,"Chưa có emoji trong nhóm này",boardLeft+boardWidth/2,topHeight+rowHeight*2,14f,foregroundColor)
         } else if(searching) {
             rect.set(boardLeft+4*dp,4*dp,boardLeft+boardWidth-48*dp,topHeight-4*dp)
-            drawSearchField(canvas,rect,query.takeLast(24).ifBlank { "Tìm emoji" })
+            drawSearchField(canvas,rect,searchText.takeLast(24).ifBlank { "Tìm emoji" })
+            if(query.isNotBlank() && emojiResults.isEmpty() && repository!=null)text(canvas,"Không có emoji phù hợp",boardLeft+boardWidth/2,topHeight+rowHeight/2,14f,foregroundColor)
         }
         if(suggestionVisible && !(toolsExpanded && foldTools) && candidates.size<=3 && !(ios26 && candidates.isEmpty() && preedit.isBlank() && preferences.recentEmoji.isNotEmpty() && !policy.password)) {
             // Dividers stay put even with fewer (or no) suggestions, like iOS.
@@ -406,7 +409,7 @@ class IosKeyboardView(context: Context) : View(context) {
         }
         if(key.value=="SEARCH" && mode==LayoutMode.EMOJI) {
             rect.set(key.bounds);rect.inset(4*dp,4*dp)
-            drawSearchField(canvas,rect,query.ifBlank { "Tìm emoji" })
+            drawSearchField(canvas,rect,searchText.ifBlank { "Tìm emoji" })
             return
         }
         if(!footer && !emoji && !header) {
@@ -587,7 +590,8 @@ class IosKeyboardView(context: Context) : View(context) {
         if(toolsExpanded) { toolsExpanded=false;rebuild() }
         when {
             value=="NEXT_CANDIDATES" -> { candidatePage=(candidatePage+1)%max(1,ceil(candidates.size/3f).toInt());rebuild() }
-            value.startsWith("EMOJI:") -> { onKey(value); if(searching) { query="";updateEmoji();rebuild() } }
+            // Like iOS, the query stays after a pick so several results can be inserted in a row.
+            value.startsWith("EMOJI:") -> onKey(value)
             value=="EMOJI" -> if(!policy.password && !policy.numeric) { onKey("FINISH");searching=false;mode=LayoutMode.EMOJI;page=0;updateEmoji();rebuild();requestLayout() }
             value=="ABC" -> { mode=LayoutMode.LETTERS;searching=false;query="";rebuild();requestLayout() }
             value=="SEARCH" -> { searching=true;mode=LayoutMode.LETTERS;page=0;updateEmoji();rebuild();requestLayout() }
@@ -607,7 +611,10 @@ class IosKeyboardView(context: Context) : View(context) {
         }
         invalidate();sendAccessibilityEvent(AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED)
     }
-    private fun updateEmoji() { emojiResults=(if(searching || query.isNotBlank()) repository?.search(query) else repository?.group(group,preferences.recentEmoji))?.map { it.glyph } ?: emptyList() }
+    /** Search keys arrive raw ("khocs"); show and search them with the active Telex/VNI rules ("khóc"). */
+    // English words that are not Vietnamese syllables keep their keys ("fire", not "fiẻ"); the raw keys are searched too.
+    private val searchText get() = query.split(' ').joinToString(" ") { raw -> dev.luma.keyboard.engine.VietnameseComposer.render(raw,preferences.language).takeIf { it==raw || dev.luma.keyboard.engine.VietnameseSpelling.valid(it) } ?: raw }
+    private fun updateEmoji() { emojiResults=(if(searching || query.isNotBlank()) repository?.search(searchText,preferences.recentEmoji,query) else repository?.group(group,preferences.recentEmoji))?.map { it.glyph } ?: emptyList() }
     private fun cancelTouches() { presses.values.forEach { it.job?.let(handler::removeCallbacks) };if(presses.values.any { it.cursor })onKey("CURSOR_END"); presses.clear();glideStroke.clear();invalidate() }
     override fun onDetachedFromWindow() { cancelTouches();super.onDetachedFromWindow() }
     override fun performClick(): Boolean { super.performClick();return true }
