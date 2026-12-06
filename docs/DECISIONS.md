@@ -60,3 +60,6 @@ User nhắc iOS mở rộng vùng chạm vô hình theo ký tự kế tiếp. Gi
 
 ##2026-12-06 — Bỏ kho GIF
 User hỏi về kho GIF, cho lên kế hoạch rồi trả lời "không cần gif nữa". Không tích hợp GIF/sticker mạng. Ghi lại để khỏi tra lại: Tenor API đóng cho bên thứ ba từ 30/6/2026; nếu làm lại thì xét KLIPY (API giống Tenor) hoặc GIPHY (key production cần duyệt), key do user nhập vì source public, gửi bằng commitContent.
+
+##2026-12-06 — Thêm Gemini làm nguồn dịch trực tuyến
+Google Cloud Translation ở Việt Nam đòi nạp trước (~800k) mới bật thanh toán. Không dùng endpoint Google Dịch không chính thức (vi phạm điều khoản). Chọn Gemini API (key Google AI Studio, gói miễn phí không cần thẻ) làm nguồn thứ hai, user chọn trong Cài đặt › Dịch; Cloud Translation vẫn giữ. Gói miễn phí giới hạn lượt/phút nên chờ ~900ms sau khi dừng gõ; Google có thể dùng dữ liệu gói miễn phí để cải thiện sản phẩm — ghi rõ trong Cài đặt. Kết quả Gemini không gắn nhãn "powered by Google Translate".

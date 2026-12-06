@@ -33,6 +33,8 @@ class TranslationPanel(context: Context): LinearLayout(context) {
     var recentTargets: List<String> = emptyList()
     var downloaded: Set<String> = emptySet()
     var autoDetect=false
+    /** "Powered by Google Translate" only for Cloud Translation / ML Kit results, not Gemini. */
+    var attribution=true
     private val density=resources.displayMetrics.density
     private var dark=false
     private val ink get()=if(dark)Color.WHITE else Color.rgb(20,20,24)
@@ -116,7 +118,7 @@ class TranslationPanel(context: Context): LinearLayout(context) {
         output.text=message
         output.setTextColor(if(notice)Color.rgb(230,120,40) else secondary)
         output.contentDescription=message
-        badge.visibility=if(result)View.VISIBLE else View.GONE
+        badge.visibility=if(result && attribution)View.VISIBLE else View.GONE
         clearSource.visibility=if(editor.length()>0)View.VISIBLE else View.GONE
     }
     fun clear(){popup?.dismiss();mutating=true;editor.text?.clear();mutating=false;translated="";render()}

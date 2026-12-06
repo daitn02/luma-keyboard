@@ -173,6 +173,8 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 
 - [x] Góp ý: gõ ký tự bên bàn phím số rồi bấm cách phải tự về bàn phím chữ (iPhone) — 0.6.7, native OPPO đạt.
 
+- [x] Gemini làm nguồn dịch trực tuyến (user: Google Cloud ở VN bắt nạp ~800k). 0.6.8 chạy thật trên Redmi với key user (vi→zh "xin chào"→你好); fallback model/thinkingConfig/timeout.
+
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.
   Theo ảnh mẫu iPhone user gửi: phone landscape vùng phím giữa, lề hai bên 10.5% (40–110dp), quả cầu đầu hàng dưới và mic/ABC cuối hàng dưới, bỏ footer; Dịch/Clipboard/Viết tay thành icon ở lề; khe ngang 4.5, chữ 20. Ảnh outputs/Luma-0.6.0-landscape-before/after.png. Unit landscape căn giữa/lề/quả cầu cùng hàng Space đạt. Chưa có mic trong ảnh vì voice máy đang tắt; chưa kiểm tablet/OPPO.

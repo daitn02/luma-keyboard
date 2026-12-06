@@ -108,4 +108,22 @@ class TranslationTest {
         assertTrue(controller.hostText.startsWith("result:"))
         controller.close();scope.cancel();activity.finish()
     }
+    @Test fun geminiProviderUsesItsOwnKeyAndFallsBackOfflineWhenOutOfQuota() {
+        val activity=Robolectric.buildActivity(Activity::class.java).setup().get()
+        val settings=TranslationSettings(activity);activity.getSharedPreferences("translation",0).edit().clear().commit()
+        settings.online=true;settings.provider="gemini";settings.geminiKey="gem-key"
+        assertTrue(settings.onlineReady);assertEquals("gem-key",settings.activeKey)
+        val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+        val keys=IosKeyboardView(activity);val field=1L
+        val google=FakeCloud(activity,up=true);val gemini=FakeCloud(activity,up=true)
+        val controller=KeyboardTranslator(activity,scope,keys,{field},{emptyList()},{_,_->true},{},{},fakeEngine(),google,settings,gemini)
+        activity.setContentView(LinearLayout(activity).apply {orientation=LinearLayout.VERTICAL;addView(controller.view);addView(keys)})
+        controller.open(KeyboardPreferences(autoCap=false),field);shadowOf(Looper.getMainLooper()).idle()
+        "chao".forEach {controller.handle(it.toString())};shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertTrue(controller.hostText.startsWith("cloud:"));assertTrue(google.calls.isEmpty());assertFalse(gemini.calls.isEmpty())
+        gemini.fail=429;controller.handle("x");shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(2))
+        assertTrue("quota → offline",controller.hostText.startsWith("result:"))
+        assertEquals("Gemini tạm hết lượt miễn phí",CloudTranslationException(429,"","gemini").describe())
+        controller.close();scope.cancel();activity.finish()
+    }
 }

@@ -11,8 +11,8 @@ android {
         applicationId = "dev.luma.keyboard"
         minSdk = 26
         targetSdk = 35
-        versionCode = 22
-        versionName = "0.6.7"
+        versionCode = 23
+        versionName = "0.6.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         ndk { abiFilters += listOf("arm64-v8a","x86_64") }
         externalNativeBuild { cmake { cppFlags += "-std=c++17" } }

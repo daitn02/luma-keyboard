@@ -22,7 +22,8 @@ class KeyboardTranslator(
     private val compose: (String,String)->Boolean,private val commit: ()->Unit,private val closePanel: ()->Unit,
     private val engine: TranslationEngine=LocalTranslationEngine(),
     private val cloud: CloudTranslationEngine=CloudTranslationEngine(context),
-    private val settings: TranslationSettings=TranslationSettings(context)
+    private val settings: TranslationSettings=TranslationSettings(context),
+    private val gemini: CloudTranslationEngine=GeminiTranslationEngine(context)
 ) {
     val view=TranslationPanel(context)
     val draft=TranslationDraft()
@@ -94,7 +95,8 @@ class KeyboardTranslator(
         update();loadModels()
     }
     private fun valid(token: Long)=active && draft.field==currentField() && draft.version==token
-    private fun online()=settings.onlineReady && cloud.available()
+    private fun onlineEngine()=if(settings.gemini)gemini else cloud
+    private fun online()=settings.onlineReady && onlineEngine().available()
     private fun offlineSource()=if(draft.source==TranslationLanguages.AUTO)TranslationLanguages.guess(draft.text) else draft.source
     private fun offlineReady()=offlineSource().let {it==draft.target || it in downloaded && draft.target in downloaded}
     private fun loadModels() {
@@ -113,7 +115,7 @@ class KeyboardTranslator(
         val text=draft.text.isNotBlank()
         when {
             downloading->view.status("Đang tải gói ngoại tuyến…",busy=true,downloading=true)
-            online()->view.status(error ?: "Google Dịch · trực tuyến",hasText=text,notice=error!=null)
+            online()->view.status(error ?: if(settings.gemini)"Gemini · trực tuyến" else "Google Dịch · trực tuyến",hasText=text,notice=error!=null)
             !modelsKnown->view.status("")
             offlineReady()->view.status(error ?: (if(settings.onlineReady)"Mất mạng · dịch trên máy" else "Dịch trên máy · ngoại tuyến"),hasText=text,notice=error!=null)
             else->view.status(error ?: if(settings.onlineReady)"Mất mạng. Tải gói để dịch ngoại tuyến" else "Tải gói, hoặc bật dịch trực tuyến trong Cài đặt",needsModel=true,notice=error!=null)
@@ -149,20 +151,25 @@ class KeyboardTranslator(
         if(draft.text.isBlank())return
         val token=draft.version;val field=draft.field;val target=draft.target;val text=draft.text
         job=scope.launch {
-            if(debounce)delay(280)
+            // Gemini free tier is rate limited per minute: wait for a real pause in typing.
+            if(debounce)delay(if(settings.gemini && online()) 900 else 280)
             if(!valid(token))return@launch
             var error: String?=null
             if(online()) {
                 try {
-                    val result=withTimeout(9000){cloud.translate(settings.apiKey,draft.source,target,text)}
+                    val result=withTimeout(if(settings.gemini)25000 else 9000){onlineEngine().translate(settings.activeKey,draft.source,target,text)}
                     if(valid(token) && draft.accept(token,field,result.text)) {
-                        detected=result.detected;view.detected(result.detected);view.result(result.text);setHost(result.text);refreshStatus()
+                        detected=result.detected;view.detected(result.detected);view.attribution=!settings.gemini;view.result(result.text);setHost(result.text);refreshStatus()
                     }
                     return@launch
-                }catch(e: CloudTranslationException){error=e.describe()}
-                catch(_: TimeoutCancellationException){error="Mạng chậm"}
+                }catch(e: CloudTranslationException){error=e.describe();android.util.Log.w("LumaTranslate","${if(settings.gemini)"gemini" else "google"} http ${e.code}: ${e.message?.take(160)}")}
+                catch(_: TimeoutCancellationException){error="Mạng chậm";android.util.Log.w("LumaTranslate","online timeout")}
                 catch(e: CancellationException){throw e}
-                catch(_: Exception){error="Không kết nối được Google Dịch"}
+                catch(e: Exception){
+                    // Only the error type/message is logged: never the key or the text being translated.
+                    android.util.Log.w("LumaTranslate","${if(settings.gemini)"gemini" else "google"} failed: ${e.javaClass.simpleName}: ${e.message?.take(160)}")
+                    error=if(settings.gemini)"Không kết nối được Gemini" else "Không kết nối được Google Dịch"
+                }
                 if(!valid(token))return@launch
             }
             if(!offlineReady()){refreshStatus(error?.let {"$it · chưa có gói ngoại tuyến"});return@launch}
@@ -170,7 +177,7 @@ class KeyboardTranslator(
                 val source=offlineSource()
                 val result=withTimeout(30000){engine.translate(source,target,text)}
                 if(valid(token) && draft.accept(token,field,result)) {
-                    view.detected(if(draft.source==TranslationLanguages.AUTO)source else null);view.result(result);setHost(result)
+                    view.detected(if(draft.source==TranslationLanguages.AUTO)source else null);view.attribution=true;view.result(result);setHost(result)
                     refreshStatus(error?.let {"$it · đã dịch trên máy"})
                 }
             }catch(_: TimeoutCancellationException){if(valid(token))refreshStatus("Dịch quá lâu, gõ tiếp để thử lại")}catch(e: CancellationException){throw e}catch(_: Exception){if(valid(token))refreshStatus("Chưa dịch được cặp ngôn ngữ này")}

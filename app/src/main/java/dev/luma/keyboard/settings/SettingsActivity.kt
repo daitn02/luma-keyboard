@@ -352,13 +352,21 @@ class SettingsActivity : ComponentActivity() {
 @Composable private fun TranslationSettingsScreen(settings: dev.luma.keyboard.translation.TranslationSettings) {
     val p=LocalPalette.current
     var online by remember { mutableStateOf(settings.online) }
-    var key by remember { mutableStateOf(settings.apiKey) }
+    var provider by remember { mutableStateOf(settings.provider) }
+    var googleKey by remember { mutableStateOf(settings.apiKey) }
+    var geminiKey by remember { mutableStateOf(settings.geminiKey) }
     var shown by remember { mutableStateOf(false) }
-    Group("") { Toggle("Dịch trực tuyến bằng Google Dịch",online) { online=it;settings.online=it } }
-    Footnote("Khi bật và có mạng, câu bạn gõ trong bảng dịch được gửi tới Google Cloud Translation để có bản dịch tốt như Google Dịch. Mất mạng, lỗi key hoặc khi tắt: Luma tự dùng gói dịch trên máy (ML Kit), không gửi câu lên mạng.")
+    val gemini=provider=="gemini"
+    val key=if(gemini)geminiKey else googleKey
+    Group("") { Toggle("Dịch trực tuyến",online) { online=it;settings.online=it } }
+    Footnote("Khi bật và có mạng, câu bạn gõ trong bảng dịch được gửi tới nguồn dịch bên dưới để có bản dịch tốt hơn. Mất mạng, lỗi key, hết lượt hoặc khi tắt: Luma tự dùng gói dịch trên máy (ML Kit), không gửi câu lên mạng.")
+    Group("NGUỒN DỊCH TRỰC TUYẾN") {
+        Choices(listOf("gemini","google"),provider,{ if(it=="gemini")"Gemini · miễn phí, không cần thẻ" else "Google Cloud Translation · cần bật thanh toán" }) { provider=it;settings.provider=it;shown=false }
+    }
     Column(verticalArrangement=Arrangement.spacedBy(6.dp)) {
-        Label("API key Google Cloud",14,color=p.secondary)
-        BasicTextField(key,{ key=it;settings.apiKey=it },Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.surface).padding(16.dp).semantics { contentDescription="API key Google Cloud" },
+        val label=if(gemini)"API key Gemini (Google AI Studio)" else "API key Google Cloud"
+        Label(label,14,color=p.secondary)
+        BasicTextField(key,{ if(gemini){geminiKey=it;settings.geminiKey=it}else{googleKey=it;settings.apiKey=it} },Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(p.surface).padding(16.dp).semantics { contentDescription=label },
             textStyle=TextStyle(color=p.text,fontFamily=FontFamily.Monospace,fontSize=15.sp),singleLine=true,
             visualTransformation=if(shown) androidx.compose.ui.text.input.VisualTransformation.None else androidx.compose.ui.text.input.PasswordVisualTransformation(),
             keyboardOptions=androidx.compose.foundation.text.KeyboardOptions(autoCorrectEnabled=false,keyboardType=androidx.compose.ui.text.input.KeyboardType.Password))
@@ -368,7 +376,8 @@ class SettingsActivity : ComponentActivity() {
         }
     }
     if(online && key.isBlank()) Footnote("Cần API key để dịch trực tuyến. Hiện vẫn dùng gói trên máy.")
-    Footnote("Tạo key: console.cloud.google.com › bật Cloud Translation API › Credentials › Create API key. Nên giới hạn key cho ứng dụng Android dev.luma.keyboard và chỉ Cloud Translation API. Google miễn phí 500.000 ký tự/tháng, vượt mức sẽ tính phí theo tài khoản của bạn. Key chỉ lưu trong bộ nhớ riêng của Luma, không sao lưu.\n\nBản dịch do Google Translate cung cấp; Google không bảo đảm độ chính xác, độ tin cậy hoặc sự phù hợp cho mục đích cụ thể. Hãy kiểm tra trước khi gửi.")
+    if(gemini) Footnote("Lấy key miễn phí: aistudio.google.com/apikey › đăng nhập Google › Create API key. Không cần thẻ hay nạp tiền. Gói miễn phí giới hạn số lần dịch mỗi phút/ngày, nên Luma chờ bạn dừng gõ khoảng 1 giây mới dịch; hết lượt thì tạm dịch trên máy. Ở gói miễn phí, Google có thể dùng nội dung gửi lên để cải thiện sản phẩm — đừng dịch nội dung nhạy cảm. Key chỉ lưu trong bộ nhớ riêng của Luma, không sao lưu.\n\nBản dịch do mô hình AI tạo, có thể sai; hãy kiểm tra trước khi gửi.")
+    else Footnote("Tạo key: console.cloud.google.com › bật Cloud Translation API › Credentials › Create API key. Nên giới hạn key cho ứng dụng Android dev.luma.keyboard và chỉ Cloud Translation API. Google miễn phí 500.000 ký tự/tháng nhưng cần bật thanh toán (ở Việt Nam có thể phải nạp trước). Key chỉ lưu trong bộ nhớ riêng của Luma, không sao lưu.\n\nBản dịch do Google Translate cung cấp; Google không bảo đảm độ chính xác, độ tin cậy hoặc sự phù hợp cho mục đích cụ thể. Hãy kiểm tra trước khi gửi.")
 }
 @Composable private fun EntryField(label: String,value: String,change: (String)->Unit) {
     val p=LocalPalette.current
