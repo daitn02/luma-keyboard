@@ -163,6 +163,8 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 
 - [x] OPPO có nút ⌄ dưới bàn phím (thanh nút IME của hệ thống, ColorOS bật, HyperOS tắt): Android 16 ẩn bằng insetsController.hide(captionBar()); native OPPO đạt. Máy Android 15 trở xuống vẫn theo hệ thống.
 
+- [x] Nút Dịch/Clipboard "vô duyên" trên hàng số: chuyển hết xuống hàng dưới cạnh quả cầu như iPhone, bỏ hàng nút trên/nút ⊞ (0.6.6). Native OPPO đạt.
+
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.
   Theo ảnh mẫu iPhone user gửi: phone landscape vùng phím giữa, lề hai bên 10.5% (40–110dp), quả cầu đầu hàng dưới và mic/ABC cuối hàng dưới, bỏ footer; Dịch/Clipboard/Viết tay thành icon ở lề; khe ngang 4.5, chữ 20. Ảnh outputs/Luma-0.6.0-landscape-before/after.png. Unit landscape căn giữa/lề/quả cầu cùng hàng Space đạt. Chưa có mic trong ảnh vì voice máy đang tắt; chưa kiểm tablet/OPPO.

@@ -109,7 +109,11 @@ class IosKeyboardView(context: Context) : View(context) {
         set(value) { if(field!=value) { field=value;bodyCache?.invalidate();invalidate() } }
     val surfaceColor get() = if(glass) Color.argb(if(dark)175 else 190,Color.red(backgroundColor),Color.green(backgroundColor),Color.blue(backgroundColor)) else backgroundColor
     /** Tool buttons live in the top strip (Gboard-style toolbar) while nothing is suggested; the globe stays at the bottom like iPhone. */
-    private val topTools: List<Pair<String,String>> get() = if(translationMode || mode!=LayoutMode.LETTERS || searching) emptyList() else buildList {
+    /**
+     * iPhone layout: tools live in the bottom row beside the globe (mic at the far right), never above the keys.
+     * Kept as an empty hook so the strip code paths stay simple.
+     */
+    private val topTools: List<Pair<String,String>> get() = if(true) emptyList() else buildList {
         if(policy.compose && !policy.noLearning)add("TRANSLATE" to "Dịch văn bản")
         if(!policy.noLearning && !policy.numeric && preferences.options.clipboardEnabled)add("CLIPBOARD" to "Bảng nhớ tạm")
         if(policy.compose && preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN)add("HANDWRITING" to "Viết tay chữ Hán")

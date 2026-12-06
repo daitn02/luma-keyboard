@@ -161,19 +161,21 @@ class KeyboardViewTest {
             .outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
         bitmap.recycle()
     }
-    @Test fun toolsAreARowWithoutSuggestionsAndFoldIntoOneButtonWithThem() {
+    @Test fun toolsSitInTheBottomRowBesideTheGlobeNeverAboveTheKeys() {
         val view=create();val keys=mutableListOf<String>();view.onKey={keys.add(it)}
-        fun labels()=(0..100).mapNotNull { view.accessibilityNodeProvider.createAccessibilityNodeInfo(it)?.text?.toString() }
-        view.updateState(KeyboardPreferences(options=dev.luma.keyboard.settings.TypingOptions(suggestionStrip=false,clipboardEnabled=true)),EditorPolicy(1),false,false)
-        assertTrue("Dịch văn bản" in labels());assertTrue("Bảng nhớ tạm" in labels());assertFalse(labels().any { it.startsWith("Công cụ") })
-        view.updateState(KeyboardPreferences(options=dev.luma.keyboard.settings.TypingOptions(clipboardEnabled=true)),EditorPolicy(1),false,false)
-        view.setCandidates(listOf("là","và","có"))
-        assertFalse("Dịch văn bản" in labels());assertTrue(labels().any { it.startsWith("Công cụ") });assertTrue("là" in labels())
-        val (x,y)=center(view,"Công cụ: dịch, bảng nhớ tạm, giọng nói")
-        event(view,MotionEvent.ACTION_DOWN,x,y);event(view,MotionEvent.ACTION_UP,x,y)
-        assertTrue("Dịch văn bản" in labels());assertFalse("là" in labels());assertTrue(keys.isEmpty())
+        fun nodes()=(0..100).mapNotNull { view.accessibilityNodeProvider.createAccessibilityNodeInfo(it)?.let { n -> (n.text?.toString() ?: "") to android.graphics.Rect().also { r -> n.getBoundsInScreen(r) } } }
+        for(strip in listOf(false,true)) {
+            view.updateState(KeyboardPreferences(options=dev.luma.keyboard.settings.TypingOptions(suggestionStrip=strip,clipboardEnabled=true)),EditorPolicy(1),false,false)
+            if(strip)view.setCandidates(listOf("là","và","có"))
+            val all=nodes();val globe=all.first { it.first=="Đổi ngôn ngữ" }.second;val q=all.first { it.first=="q" || it.first=="Q" }.second
+            for(label in listOf("Dịch văn bản","Bảng nhớ tạm","Nhập bằng giọng nói")) {
+                val b=all.first { it.first==label }.second
+                assertEquals(label,globe.centerY(),b.centerY());assertTrue("$label below the keys",b.top>q.bottom)
+            }
+            assertFalse(all.any { it.first.startsWith("Công cụ") })
+        }
         val (tx,ty)=center(view,"Dịch văn bản");event(view,MotionEvent.ACTION_DOWN,tx,ty);event(view,MotionEvent.ACTION_UP,tx,ty)
-        assertEquals(listOf("TRANSLATE"),keys);assertTrue("là" in labels())
+        assertEquals(listOf("TRANSLATE"),keys)
     }
     @Test fun hanziHandwritingIsOnlyAvailableInChineseTextFields() {
         val view=create()
