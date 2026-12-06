@@ -16,7 +16,7 @@ Ngày 2026-12-06. Chưa commit/push. APK outputs/LumaKeyboard-0.6.3-release.apk 
 
 ## Lưu ý
 - Redmi 7e34b69b. Helper work/qa-060.py (open/shot/nodes; `type` hỏng do dò Return xanh — dùng adb shell input tap theo tọa độ). work/qa-061-browser.py <package> <chuỗi...>. Build `.\gradlew.bat :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease`, ký scripts/sign-personal-release.ps1. Khóa .signing không đưa Git.
-- Repo public daitn02/luma-keyboard; Release mới nhất v0.6.4 (APK+sha256, 2026-12-06); v0.6.3 còn APK; v0.4.1 đã gỡ file APK.
+- Repo public daitn02/luma-keyboard; Release mới nhất v0.6.4 (APK+sha256, 2026-12-06); v0.6.3 và v0.4.1 đã gỡ file APK.
 
 0.6.4/code19: trackpad phím cách kéo dọc lên/xuống dòng (ô nhiều dòng). 166/166 unit, lint 0 lỗi, SHA 4c21f643a03e3a49b2bb7d38111b95734271e7789ff90e393fd50ff3e7e9dd31, cài Redmi, native đạt. CHƯA commit/push; Release GitHub vẫn v0.6.3.
 - 0.6.4 thêm: hàng quả cầu dưới 66→50dp (IME Redmi 1133→1079px, phím giữ nguyên); phím "," và "." bật mặc định (migration layoutVersion 2 bật một lần cho máy cũ, sau đó tôn trọng lựa chọn). 167/167 unit, lint 0 lỗi, SHA 45316d9a91e90b0a806a03825a4758e69814ea205a0e2e01f147f20afd10a9d3, đã cài Redmi. Trên Redmi user đang để Kiểu iOS 26 TẮT và chiều cao dọc 103% (không tự đổi). CHƯA commit/push.
