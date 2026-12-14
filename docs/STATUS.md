@@ -1,5 +1,5 @@
 # Luma 0.6.9/code24 — vuốt kiểu iPhone, sửa theo góp ý FB; đã cài Redmi
-Ngày 2026-12-14. Dự án chuyển sang `C:\DU AN CODE\LumaKeyboard` (clone từ GitHub; thư mục Codex cũ đã xóa; .signing, work/*.py, ảnh mẫu work/reference-attachments đã chép). CHƯA commit/push, chưa tạo Release.
+Ngày 2026-12-14. Dự án chuyển sang `C:\DU AN CODE\LumaKeyboard` (clone từ GitHub; thư mục Codex cũ đã xóa; .signing, work/*.py, ảnh mẫu work/reference-attachments đã chép). Đã commit 8a6bcfa, push main, GitHub Release v0.6.9 (Latest, APK + .sha256, tải lại từ GitHub SHA khớp). v0.6.8 vẫn còn APK trên Releases.
 APK outputs/LumaKeyboard-0.6.9-release.apk SHA ca1531207f337dbe87499b783d36076efbf140b50cf195e246cc5b7f27703b03, khóa release, install -r Redmi (firstInstallTime giữ, Luma là bàn phím mặc định trên Redmi).
 176 unit (1 skip), lint 0 lỗi / 22 cảnh báo (trước 21 — chưa xem cảnh báo mới).
 
@@ -18,4 +18,4 @@ APK outputs/LumaKeyboard-0.6.9-release.apk SHA ca1531207f337dbe87499b783d36076ef
 ## Lưu ý
 - Redmi 7e34b69b. adb: C:/DevTools/android-sdk/platform-tools/adb.exe (helper work/qa-050.py dùng đường này). Git Bash đổi đường /data/... → dùng MSYS_NO_PATHCONV=1.
 - Build `.\gradlew.bat :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease`, ký `scripts/sign-personal-release.ps1` (SDK mặc định C:/DevTools/android-sdk). Khóa .signing không đưa Git.
-- Repo public daitn02/luma-keyboard; Release mới nhất v0.6.8.
+- Repo public daitn02/luma-keyboard; Release mới nhất v0.6.9. Máy này đặt git user.name/email cục bộ cho repo = daitn02 + noreply.
