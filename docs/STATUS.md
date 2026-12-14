@@ -1,5 +1,5 @@
 # Luma 0.6.9/code24 — vuốt kiểu iPhone, sửa theo góp ý FB; đã cài Redmi
-Ngày 2026-12-14. Dự án chuyển sang `C:\DU AN CODE\LumaKeyboard` (clone từ GitHub; thư mục Codex cũ đã xóa; .signing, work/*.py, ảnh mẫu work/reference-attachments đã chép). Đã commit 8a6bcfa, push main, GitHub Release v0.6.9 (Latest, APK + .sha256, tải lại từ GitHub SHA khớp). v0.6.8 vẫn còn APK trên Releases.
+Ngày 2026-12-14. Dự án chuyển sang `C:\DU AN CODE\LumaKeyboard` (clone từ GitHub; thư mục Codex cũ đã xóa; .signing, work/*.py, ảnh mẫu work/reference-attachments đã chép). Đã commit 8a6bcfa, push main, GitHub Release v0.6.9 (Latest, APK + .sha256, tải lại từ GitHub SHA khớp). Đã gỡ APK + .sha256 của v0.6.8 trên Releases (bản local vẫn ở outputs/).
 APK outputs/LumaKeyboard-0.6.9-release.apk SHA ca1531207f337dbe87499b783d36076efbf140b50cf195e246cc5b7f27703b03, khóa release, install -r Redmi (firstInstallTime giữ, Luma là bàn phím mặc định trên Redmi).
 176 unit (1 skip), lint 0 lỗi / 22 cảnh báo (trước 21 — chưa xem cảnh báo mới).
 
