@@ -106,7 +106,7 @@ class SettingsActivity : ComponentActivity() {
                                 Separator()
                                 SettingsLink("Nhập bằng giọng nói",if(prefs.options.voiceEnabled)"Bật"else"Tắt") { screen=13 }
                                 Separator()
-                                SettingsLink("Dịch",if(translation.onlineReady)"Trực tuyến"else"Trên máy") { screen=14 }
+                                SettingsLink("Dịch",if(!prefs.options.translateKey)"Ẩn nút" else if(translation.onlineReady)"Trực tuyến"else"Trên máy") { screen=14 }
                                 Separator()
                                 SettingsLink("Giao diện",when(prefs.theme) { KeyboardTheme.SYSTEM->"Tự động";KeyboardTheme.LIGHT->"Sáng";KeyboardTheme.DARK->"Tối" }) { screen=3 }
                                 Separator()
@@ -202,7 +202,7 @@ class SettingsActivity : ComponentActivity() {
                         } else if(screen==12) {
                             ClipboardSettings(prefs.options) { scope.launch { store.save(prefs.copy(options=it)) } }
                         } else if(screen==14) {
-                            TranslationSettingsScreen(translation)
+                            TranslationSettingsScreen(translation,prefs.options.translateKey) { scope.launch { store.save(prefs.copy(options=prefs.options.copy(translateKey=it))) } }
                         } else if(screen==13) {
                             VoiceSettings(prefs) { scope.launch { store.save(prefs.copy(options=it)) } }
                         } else if(screen==6) {
@@ -349,7 +349,7 @@ class SettingsActivity : ComponentActivity() {
     } }
 }
 
-@Composable private fun TranslationSettingsScreen(settings: dev.luma.keyboard.translation.TranslationSettings) {
+@Composable private fun TranslationSettingsScreen(settings: dev.luma.keyboard.translation.TranslationSettings,translateKey: Boolean,onTranslateKey: (Boolean)->Unit) {
     val p=LocalPalette.current
     var online by remember { mutableStateOf(settings.online) }
     var provider by remember { mutableStateOf(settings.provider) }
@@ -358,6 +358,8 @@ class SettingsActivity : ComponentActivity() {
     var shown by remember { mutableStateOf(false) }
     val gemini=provider=="gemini"
     val key=if(gemini)geminiKey else googleKey
+    Group("") { Toggle("Nút dịch 文A trên bàn phím",translateKey,onTranslateKey) }
+    Footnote("Tắt để ẩn nút 文A ở hàng dưới cùng của bàn phím.")
     Group("") { Toggle("Dịch trực tuyến",online) { online=it;settings.online=it } }
     Footnote("Khi bật và có mạng, câu bạn gõ trong bảng dịch được gửi tới nguồn dịch bên dưới để có bản dịch tốt hơn. Mất mạng, lỗi key, hết lượt hoặc khi tắt: Luma tự dùng gói dịch trên máy (ML Kit), không gửi câu lên mạng.")
     Group("NGUỒN DỊCH TRỰC TUYẾN") {

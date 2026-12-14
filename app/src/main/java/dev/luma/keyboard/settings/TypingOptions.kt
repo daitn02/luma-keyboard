@@ -42,5 +42,7 @@ data class TypingOptions(
     /** iOS 26 Liquid Glass: translucent, blurred backdrop (Android 12+ with cross-window blur). */
     val glassBackground: Boolean=true,
     /** Recent emoji in an empty suggestion strip (iOS 26 style). Off by default. */
-    val recentEmojiStrip: Boolean=false
+    val recentEmojiStrip: Boolean=false,
+    /** 文A in the bottom row. Users who never translate can hide it (Cài đặt › Dịch). */
+    val translateKey: Boolean=true
 )

@@ -136,7 +136,8 @@ class IosKeyboardView(context: Context) : View(context) {
     private val effectiveRowHeight get() = min((if(landscape)preferences.landscapeRowHeight.coerceIn(28,48) else preferences.rowHeight.coerceIn(42,76)).toFloat(),measuredRowLimit)
     /** Phone landscape (iPhone style): tool icons live in narrow side columns, so no footer row steals height. */
     private val sideTools get() = landscape && resources.configuration.smallestScreenWidthDp<600 && mode!=LayoutMode.EMOJI && !searching
-    private val footerHeight get() = (if(sideTools) 0f else if(landscape) 30f else if(translationMode)42f else 50f) * unit
+    // Portrait bottom row (globe · 文A · clipboard · mic): 66 → 50 in 0.6.4, 50 → 40 after tester feedback (2026-12-14).
+    private val footerHeight get() = (if(sideTools) 0f else if(landscape) 30f else 40f) * unit
     private var sideWidth=0f
     private val toolValues=setOf("LANG","TRANSLATE","CLIPBOARD","HANDWRITING","VOICE","CLOSE_TRANSLATION")
     private fun sideTool(key: DrawKey)=sideWidth>0 && key.value in toolValues && (key.bounds.right<=boardLeft+1 || key.bounds.left>=boardLeft+boardWidth-1)
@@ -242,6 +243,8 @@ class IosKeyboardView(context: Context) : View(context) {
     private fun rebuild() {
         ImePerformance.event(1)
         bodyCache?.invalidate()
+        // Keys changed: always redraw, or the cached key faces would wait for an unrelated invalidate.
+        invalidate()
         keys.clear()
         touchDecoder=TouchDecoder(emptyList())
         candidateKeyCount=0
@@ -282,7 +285,7 @@ class IosKeyboardView(context: Context) : View(context) {
             if(!policy.password && !policy.numeric && preferences.options.languageKey)add("LANG" to "Đổi ngôn ngữ")
             if(translationMode)add("CLOSE_TRANSLATION" to "ABC")
             else {
-                if(policy.compose && !policy.noLearning)add("TRANSLATE" to "Dịch văn bản")
+                if(policy.compose && !policy.noLearning && preferences.options.translateKey)add("TRANSLATE" to "Dịch văn bản")
                 if(!policy.noLearning && !policy.numeric && preferences.options.clipboardEnabled)add("CLIPBOARD" to "Bảng nhớ tạm")
                 if(policy.compose && preferences.language==dev.luma.keyboard.engine.InputLanguage.CHINESE_PINYIN)add("HANDWRITING" to "Viết tay chữ Hán")
                 if(policy.compose && !policy.noLearning && preferences.options.voiceEnabled)add("VOICE" to "Nhập bằng giọng nói")

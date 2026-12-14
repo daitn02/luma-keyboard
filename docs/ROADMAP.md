@@ -175,6 +175,21 @@ User chọn: chất lượng kém, phải bấm Chèn, ô chật, chọn ngôn n
 
 - [x] Gemini làm nguồn dịch trực tuyến (user: Google Cloud ở VN bắt nạp ~800k). 0.6.8 chạy thật trên Redmi với key user (vi→zh "xin chào"→你好); fallback model/thinkingConfig/timeout.
 
+## Vuốt kiểu iPhone cho Telex (góp ý người dùng thử, 2026-12-14)
+Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả phím dấu Telex), Android chỉ b·o·n·g nên hay sai; muốn vuốt được cả cụm từ.
+- [x] Vuốt có dấu Telex: mỗi từ có thêm đường phím Telex (dấu thanh cuối âm tiết s/f/r/x/j, móc w cuối hoặc ngay sau nguyên âm, uow); vẫn nhận kiểu cũ không dấu. Chỉ bật cho Telex (VNI giữ nguyên). 0.6.9, JVM: GlideBenchmarkTest vuốt kiểu iPhone top1 18.7%→87.5% (top3 28.5%→98.5%), kiểu cũ giữ 68%/91.9%. Chưa thử tay (mục dưới).
+- [x] Vuốt cả cụm từ: assets/glide/vi-phrases.txt 296 cụm (Luma tự soạn), tần suất = âm tiết hiếm nhất. JVM: cụm không dấu top1 94.9%, có dấu 98.4% (cũ 0%); từ đơn không bị cụm cướp. Chưa thử tay.
+- [ ] Vuốt có dấu: thử tay trên Redmi/OPPO (bóng, người, cảm ơn) và nhờ người dùng thử xác nhận. adb input motionevent không mô phỏng được nét vuốt (mỗi lệnh một tiến trình → ra chạm rời "sfnf").
+- [ ] Cụm từ học từ cặp từ người dùng hay gõ (TypingMemory, khi đã bật học) thành mẫu vuốt.
+- [x] Người dùng thử hỏi: hàng dưới cùng (🌐 · 文A · 📋 · 🎤, kèm ảnh 2026-12-14) cho hẹp lại được không — xem chiều cao hiện tại (50dp từ 0.6.4), làm thấp hơn hoặc thêm tùy chọn. User chọn "thấp hơn": 0.6.9 dọc 50→40 (cả chế độ dịch 42→40); ảnh Redmi work/chrome-2.png.
+- [x] Lỗi user báo: không tắt được nút 文A (dịch) ở hàng dưới — IosKeyboardView luôn thêm TRANSLATE khi ô compose; thêm công tắc Cài đặt ẩn nút dịch. 0.6.9: Cài đặt › Dịch › "Nút dịch 文A trên bàn phím" (TypingOptions.translateKey, mặc định bật); unit KeyboardViewTest. Chưa bật/tắt thử trên máy.
+- [~] LỖI NẶNG (FB, ảnh 2026-12-14): cài bản mới nhất, bàn phím bật lên chỉ có thanh gợi ý "là và có", vùng phím trống (chỉ nền kính mờ) — không gõ được. Nguyên nhân khả dĩ: HardwareKeyCache.discardDisplayList() khi rebuild, frame trước vẫn trỏ RenderNode → khung vẽ trước khi view ghi lại = trống (khớp cả "trống thoáng qua" ở bảng dịch 0.6.5). 0.6.9: không discard, chỉ đánh dấu bẩn + ghi lại; rebuild() luôn invalidate(). Redmi vẽ bình thường nhưng CHƯA tái hiện được lỗi gốc → cần người báo thử 0.6.9.
+- [ ] Lỗi FB: trong Edge/Chrome từ cuối cùng không chốt, ra nguyên phím Telex thô (vd "tieengs"). 0.6.9 trên Redmi + Chrome KHÔNG tái hiện: ô tìm Google gõ + bấm tìm ra "tiếng việt", thanh địa chỉ + go ra "thời tiết đẹp". Cần hỏi người báo: máy, trang/ô nào, bản Luma, có tắt "Gõ không gạch chân" không, video.
+- [ ] Câu hỏi FB: có tối ưu cho tablet không — chưa; cần bố cục tablet (dọc/ngang, phím rộng, có thể tách đôi) và kiểm trên tablet/emulator.
+- [ ] FB (1 tuần trước, video không xem được): "vẫn lỗi chỗ chuyển từ số sang chữ" — có thể trước 0.6.7 (tự về chữ sau cách); cần hỏi lại bản đang dùng + thao tác cụ thể.
+- [x] FB: Telex "w" đứng riêng ra "ư" (tw→tư, nhwngx→những) thay vì phải gõ uw. 0.6.9: chỉ sau phụ âm đầu hợp lệ/đầu từ; ww→w; hết là âm tiết Việt thì trả về w (web, with). Unit + Redmi Chrome: "tư những", "đứng web".
+- [ ] FB: mọi app dùng Luma, riêng Edge lại hiện bàn phím mặc định của máy — kiểm Edge (ô thường/ẩn danh/mật khẩu, bàn phím an toàn OEM) trên Redmi/OPPO.
+
 ## Bàn phím ngang gọn như iPhone
 - [x] User chê bố cục ngang "chán, chưa gọn": đối chiếu iPhone landscape (phím rộng, hàng thấp, phím chức năng hai bên/khoảng trống mép) và làm lại bố cục ngang; ảnh native trước/sau.
   Theo ảnh mẫu iPhone user gửi: phone landscape vùng phím giữa, lề hai bên 10.5% (40–110dp), quả cầu đầu hàng dưới và mic/ABC cuối hàng dưới, bỏ footer; Dịch/Clipboard/Viết tay thành icon ở lề; khe ngang 4.5, chữ 20. Ảnh outputs/Luma-0.6.0-landscape-before/after.png. Unit landscape căn giữa/lề/quả cầu cùng hàng Space đạt. Chưa có mic trong ảnh vì voice máy đang tắt; chưa kiểm tablet/OPPO.

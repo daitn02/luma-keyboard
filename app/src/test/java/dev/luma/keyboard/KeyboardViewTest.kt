@@ -186,6 +186,10 @@ class KeyboardViewTest {
         }
         val (tx,ty)=center(view,"Dịch văn bản");event(view,MotionEvent.ACTION_DOWN,tx,ty);event(view,MotionEvent.ACTION_UP,tx,ty)
         assertEquals(listOf("TRANSLATE"),keys)
+        // User report: 文A could not be hidden. The switch removes it; the other tools stay.
+        view.updateState(KeyboardPreferences(options=dev.luma.keyboard.settings.TypingOptions(clipboardEnabled=true,translateKey=false)),EditorPolicy(1),false,false)
+        val hidden=nodes().map { it.first }
+        assertFalse(hidden.contains("Dịch văn bản"));assertTrue(hidden.contains("Bảng nhớ tạm"));assertTrue(hidden.contains("Đổi ngôn ngữ"))
     }
     @Test fun hanziHandwritingIsOnlyAvailableInChineseTextFields() {
         val view=create()

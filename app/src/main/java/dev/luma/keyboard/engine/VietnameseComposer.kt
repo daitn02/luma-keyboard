@@ -51,6 +51,8 @@ class VietnameseComposer {
     }
 
     companion object {
+        /** Consonant starts after which a lone w means ư. */
+        private val standaloneInitials = setOf("", "b", "c", "ch", "d", "đ", "g", "h", "k", "kh", "l", "m", "n", "ng", "nh", "p", "ph", "r", "s", "t", "th", "tr", "v", "x")
         private val tones = charArrayOf('\u0000', '\u0301', '\u0300', '\u0309', '\u0303', '\u0323')
         private fun base(c: Char) = when (c.lowercaseChar()) {
             'ă', 'â' -> 'a'; 'ê' -> 'e'; 'ô', 'ơ' -> 'o'; 'ư' -> 'u'; 'đ' -> 'd'; else -> c.lowercaseChar()
@@ -62,6 +64,8 @@ class VietnameseComposer {
             if (!language.vietnamese) return raw
             val word = StringBuilder()
             var tone = 0
+            // Telex shortcut: w on its own is ư (tw → tư, nhwngx → những); index of that ư, or -1.
+            var standalone = -1
             for (key in raw) {
                 val lower = key.lowercaseChar()
                 val wantedTone = if (language == InputLanguage.TELEX) when(lower) {
@@ -96,9 +100,14 @@ class VietnameseComposer {
                             if (index >= 0 && canApplyCircumflex(word,index,lower))
                                 change(index, lower, when(lower) { 'a' -> 'â'; 'e' -> 'ê'; else -> 'ô' })
                         }
-                        'w' -> {
+                        'w' -> if (standalone >= 0 && standalone == word.lastIndex) {
+                            // ww → w, like UniKey.
+                            word.setCharAt(standalone, matchCase(word[standalone], 'w')); standalone = -1; consumed = true
+                        } else {
                             val end = hornTarget(word)
-                            if (end >= 1 && base(word[end]) == 'o' && base(word[end - 1]) == 'u' && !(end >= 2 && word[end - 2].lowercaseChar() == 'q')) {
+                            if (end < 0 && word.none { vowel(it) } && word.toString().lowercase() in standaloneInitials) {
+                                word.append(matchCase(key, 'ư')); standalone = word.lastIndex; consumed = true
+                            } else if (end >= 1 && base(word[end]) == 'o' && base(word[end - 1]) == 'u' && !(end >= 2 && word[end - 2].lowercaseChar() == 'q')) {
                                 val revert = word[end-1].lowercaseChar() == 'ư' && word[end].lowercaseChar() == 'ơ'
                                 word.setCharAt(end - 1, matchCase(word[end - 1], if (revert) 'u' else 'ư'))
                                 word.setCharAt(end, matchCase(word[end], if (revert) 'o' else 'ơ'))
@@ -132,6 +141,9 @@ class VietnameseComposer {
                 if (!consumed) word.append(key)
             }
             // Accept both "thuowng" and "thuwong" without breaking the repeated-w escape.
+            // A standalone ư that no longer makes a Vietnamese syllable was an English w: web, with.
+            if (standalone >= 0 && standalone < word.length && word[standalone].lowercaseChar() == 'ư' && !VietnameseSpelling.valid(word.toString()))
+                word.setCharAt(standalone, matchCase(word[standalone], 'w'))
             for(i in 1 until word.length) {
                 if(word[i-1].lowercaseChar()=='ư' && word[i].lowercaseChar()=='o') word.setCharAt(i,matchCase(word[i],'ơ'))
             }

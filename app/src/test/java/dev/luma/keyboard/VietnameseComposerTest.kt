@@ -99,4 +99,13 @@ class VietnameseComposerTest {
             "chuwa" to "chưa","quaw" to "quă","quawng" to "quăng","chuaww" to "chuaw")
         check(InputLanguage.VNI,"chua7" to "chưa","lua73" to "lửa")
     }
+    @Test fun loneWIsUWithoutTypingU() {
+        // FB request: w alone gives ư (tw → tư), as in UniKey; ww escapes to a literal w.
+        check(InputLanguage.TELEX,"w" to "ư","W" to "Ư","tw" to "tư","nhwngx" to "những","nhwng" to "nhưng","ddwngs" to "đứng",
+            "trwowngf" to "trường","ngwowif" to "người","cwj" to "cự","thwf" to "thừ","ww" to "w","tww" to "tw","Ww" to "W")
+        // English words fall back to w once they stop being a Vietnamese syllable.
+        check(InputLanguage.TELEX,"web" to "web","with" to "with","we" to "we")
+        // Unchanged: horn after a vowel, and w after a start that is not a Vietnamese initial.
+        check(InputLanguage.TELEX,"uw" to "ư","tuw" to "tư","qw" to "qw")
+    }
 }

@@ -590,8 +590,10 @@ class LumaInputMethodService : InputMethodService() {
     private fun loadGlide(language: InputLanguage): GlideDecoder? {
         if(language.glideTag==null)return null
         loadWords(language)
-        if(glideLanguage?.glideTag==language.glideTag && glideLanguage?.letterRows==language.letterRows)return glideDecoder
-        return GlideDecoder(language,lexicon).also { glideLanguage=language;glideDecoder=it }
+        // Telex adds tone-key paths, so Telex and VNI no longer share one decoder.
+        if(glideLanguage?.glideTag==language.glideTag && glideLanguage?.letterRows==language.letterRows && (glideLanguage==InputLanguage.TELEX)==(language==InputLanguage.TELEX))return glideDecoder
+        val phrases=if(language.vietnamese)runCatching { assets.open("glide/vi-phrases.txt").bufferedReader().useLines { GlideDecoder.phrases(it,lexicon) } }.getOrDefault(emptyList()) else emptyList()
+        return GlideDecoder(language,lexicon,phrases).also { glideLanguage=language;glideDecoder=it }
     }
     private fun handleGlide(stroke: List<StrokePoint>) {
         translator?.let {controller ->controller.glide(stroke) {language,points ->withContext(worker){runCatching {loadGlide(language)?.decode(points).orEmpty()}.getOrDefault(emptyList())}};return}
