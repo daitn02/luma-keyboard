@@ -2,7 +2,7 @@
 
 Nguồn: hai bản yêu cầu tại `docs/requirements/`; bản master bổ sung được ưu tiên.
 `[ ]` chưa làm · `[~]` đang làm · `[x]` đã build và kiểm chứng theo phạm vi ghi trong STATUS.
-Tiến độ mới nhất (2026-12-14): APK0.6.10/code25 release RGB đã ký và cài đè Redmi theo yêu cầu tiếp theo; version/non-debug/firstInstallTime/IME mặc định đã xác minh. 190 test (189 đạt, 1 skip), build/lint 0 lỗi. Chưa nghiệm thu RGB/hiệu năng máy thật. GitHub hiện vẫn v0.6.9.
+Tiến độ mới nhất (2026-12-14): APK0.6.10/code25 release RGB đã ký và cài đè Redmi; version/non-debug/firstInstallTime/IME mặc định đã xác minh. 190 test (189 đạt, 1 skip), build/lint 0 lỗi. Source0.6.10 đã push main (a70dd39); Public Release vẫn v0.6.9. Chưa nghiệm thu RGB/hiệu năng máy thật.
 
 Đã chạy chạm thật trên Redmi, theme live và xoay dọc/ngang trong fixture; lượt0.2 bổ sung các nhóm chức năng từ8ảnh Gboard. Ma trận ứng dụng, micro câu nói thật, quyền screenshot, hiệu năng, một tay trên máy và accessibility vẫn cần nghiệm thu riêng.
 
@@ -202,7 +202,7 @@ Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả ph�
 - [x] Thêm lớp đèn độc lập: mặc định tắt;6hiệu ứng (cầu vồng tĩnh/sóng/đổi màu/nhịp thở/phím bấm/sóng lan), độ sáng/tốc độ/7màu, DataStore lưu riêng và preview chạm được. Chỉ thêm viền sáng, không sửa engine/decoder/IME/voice/glide/geometry/nhãn/màu chữ; tắt RGB trả về pixel cũ. Toán HSV theo vị trí/thời gian, phản hồi suy giảm theo tuổi/khoảng cách; tự viết, chỉ tham khảo nguyên lý QMK.
 - [x] QA RGB trên PC + APK release: 14 test mới model/render/persistence/lifecycle; callback/bounds giữ nguyên, ảnh OFF→ON→OFF chính xác sáng/tối; ngang/API26; idle/ẩn/off/detach/tiết kiệm pin dừng frame, fallback không motion. Toàn bộ 190 test: 189 đạt, 1 skip; assembleRelease/lint đạt, 0 lỗi/22 cảnh báo. 0.6.10/code25 ký bằng khóa release cũ, manifest non-debug; ảnh native graphics PC trong outputs/*rgb*-pc.png. Không push/publish.
 - [x] Cài APK0.6.10 release lên Redmi theo yêu cầu mới: install -r thành công; version25/0.6.10/non-debug, firstInstallTime giữ nguyên, Luma vẫn mặc định; không gỡ app/xóa dữ liệu.
-- [~] Theo yêu cầu tiếp theo: review diff/source và bỏ qua file riêng, commit/push source0.6.10 lên main; không tạo tag/Release/upload APK.
+- [x] Theo yêu cầu tiếp theo: review diff/source và bỏ qua file riêng, commit/push source0.6.10 lên main (a70dd39); push thành công, không tạo tag/Release/upload APK.
 - [ ] QA RGB máy thật: sáng/tối/dọc/ngang, preview Cài đặt, idle/typing/profile, reduced motion/tiết kiệm pin. Đã cài nhưng chưa bật/thử RGB hoặc kết luận hiệu năng/hao pin.
 
 APK: outputs/LumaKeyboard-0.6.10-release.apk; SHA256 212aea884a98a966ff114d37a8af8f48501d25f42837771be36e112ba9787142. Public release vẫn v0.6.9.

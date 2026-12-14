@@ -1,5 +1,5 @@
 # Luma 0.6.10/code25 — đã cài release RGB lên Redmi
-Ngày 2026-12-14. Repo C:\DU AN CODE\LumaKeyboard. User yêu cầu commit/push source0.6.10 lên main; đang thực hiện, không tạo tag/Release hoặc upload APK. Public Release vẫn v0.6.9.
+Ngày 2026-12-14. Repo C:\DU AN CODE\LumaKeyboard. Source0.6.10 đã commit a70dd39 và push main theo yêu cầu user; không tạo tag/Release hoặc upload APK. Public Release vẫn v0.6.9.
 
 ## Đã làm
 - RGB mặc định tắt: 6 hiệu ứng (tĩnh/sóng/đổi màu/thở/theo phím/sóng lan), sáng/tốc độ/cầu vồng/7 màu; Giao diện → Đèn RGB 7 màu, preview chạm thử không nhập chữ.
