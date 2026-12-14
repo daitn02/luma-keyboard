@@ -2,7 +2,7 @@
 
 Nguồn: hai bản yêu cầu tại `docs/requirements/`; bản master bổ sung được ưu tiên.
 `[ ]` chưa làm · `[~]` đang làm · `[x]` đã build và kiểm chứng theo phạm vi ghi trong STATUS.
-Tiến độ mới nhất:0.6.0/code15 release đã cài Redmi; dịch kiểu Gboard (ghi thẳng vào ô, online bằng key user + offline), 122unit/build/lint0lỗi. Online thật chờ API key của user.
+Tiến độ mới nhất (2026-12-14): APK0.6.10/code25 release RGB đã ký và cài đè Redmi theo yêu cầu tiếp theo; version/non-debug/firstInstallTime/IME mặc định đã xác minh. 190 test (189 đạt, 1 skip), build/lint 0 lỗi. Chưa nghiệm thu RGB/hiệu năng máy thật. GitHub hiện vẫn v0.6.9.
 
 Đã chạy chạm thật trên Redmi, theme live và xoay dọc/ngang trong fixture; lượt0.2 bổ sung các nhóm chức năng từ8ảnh Gboard. Ma trận ứng dụng, micro câu nói thật, quyền screenshot, hiệu năng, một tay trên máy và accessibility vẫn cần nghiệm thu riêng.
 
@@ -183,7 +183,7 @@ Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả ph�
 - [ ] Cụm từ học từ cặp từ người dùng hay gõ (TypingMemory, khi đã bật học) thành mẫu vuốt.
 - [x] Người dùng thử hỏi: hàng dưới cùng (🌐 · 文A · 📋 · 🎤, kèm ảnh 2026-12-14) cho hẹp lại được không — xem chiều cao hiện tại (50dp từ 0.6.4), làm thấp hơn hoặc thêm tùy chọn. User chọn "thấp hơn": 0.6.9 dọc 50→40 (cả chế độ dịch 42→40); ảnh Redmi work/chrome-2.png.
 - [x] Lỗi user báo: không tắt được nút 文A (dịch) ở hàng dưới — IosKeyboardView luôn thêm TRANSLATE khi ô compose; thêm công tắc Cài đặt ẩn nút dịch. 0.6.9: Cài đặt › Dịch › "Nút dịch 文A trên bàn phím" (TypingOptions.translateKey, mặc định bật); unit KeyboardViewTest. Chưa bật/tắt thử trên máy.
-- [~] LỖI NẶNG (FB, ảnh 2026-12-14): cài bản mới nhất, bàn phím bật lên chỉ có thanh gợi ý "là và có", vùng phím trống (chỉ nền kính mờ) — không gõ được. Nguyên nhân khả dĩ: HardwareKeyCache.discardDisplayList() khi rebuild, frame trước vẫn trỏ RenderNode → khung vẽ trước khi view ghi lại = trống (khớp cả "trống thoáng qua" ở bảng dịch 0.6.5). 0.6.9: không discard, chỉ đánh dấu bẩn + ghi lại; rebuild() luôn invalidate(). Redmi vẽ bình thường nhưng CHƯA tái hiện được lỗi gốc → cần người báo thử 0.6.9.
+- [~] LỖI NẶNG (FB, ảnh 2026-12-14): cài bản mới nhất, bàn phím bật lên chỉ có thanh gợi ý "là và có", vùng phím trống (chỉ nền kính mờ) — không gõ được. Nguyên nhân khả dĩ: HardwareKeyCache.discardDisplayList() khi rebuild, frame trước vẫn trỏ RenderNode → khung vẽ trước khi view ghi lại = trống (khớp cả "trống thoáng qua" ở bảng dịch 0.6.5). 0.6.9: không discard, chỉ đánh dấu bẩn + ghi lại; rebuild() luôn invalidate(). Redmi vẽ bình thường nhưng CHƯA tái hiện được lỗi gốc → cần người báo thử 0.6.9. GitHub issue #1 (iQOO Z9 Turbo, Android 14, 0.6.7): emoji → ABC thì vùng phím trống, chạm một lần mới hiện — v0.6.7 nhánh "ABC" gọi rebuild() (discard cache) + requestLayout() mà không invalidate(); 0.6.9 sửa cả hai. Redmi 0.6.9: 5 lần emoji→ABC, ảnh ngay sau chạm và sau 1.5s đều đủ phím (Redmi chưa từng tái hiện nên chưa chứng minh trên iQOO).
 - [ ] Lỗi FB: trong Edge/Chrome từ cuối cùng không chốt, ra nguyên phím Telex thô (vd "tieengs"). 0.6.9 trên Redmi + Chrome KHÔNG tái hiện: ô tìm Google gõ + bấm tìm ra "tiếng việt", thanh địa chỉ + go ra "thời tiết đẹp". Cần hỏi người báo: máy, trang/ô nào, bản Luma, có tắt "Gõ không gạch chân" không, video.
 - [ ] Câu hỏi FB: có tối ưu cho tablet không — chưa; cần bố cục tablet (dọc/ngang, phím rộng, có thể tách đôi) và kiểm trên tablet/emulator.
 - [ ] FB (1 tuần trước, video không xem được): "vẫn lỗi chỗ chuyển từ số sang chữ" — có thể trước 0.6.7 (tự về chữ sau cách); cần hỏi lại bản đang dùng + thao tác cụ thể.
@@ -197,3 +197,12 @@ Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả ph�
 ## Cập nhật theo yêu cầu sau0.5.1
 - [x] Cài cùng APK0.5.1 release lên OPPO bằng install-r; xác minh version/chữ ký/SHA và giữ dữ liệu, không dùng debug/uninstall/UTP hoặc đụng SMS. Đã cài thành công, version14/0.5.1/non-debug/SHA APK khớp, firstInstallTime giữ nguyên, Luma mặc định và Settings mở được; không nghiệm thu lại toàn bộ tính năng/SMS trên OPPO.
 - [~] Rà soát thay đổi0.4.2–0.5.1, kiểm tra source/secrets/giấy phép/build/test/lint, commit và push source lên main theo yêu cầu mới; không tạo tag/GitHub Release hoặc upload APK.
+
+## Đèn RGB 7 màu — yêu cầu2026-12-14
+- [x] Thêm lớp đèn độc lập: mặc định tắt;6hiệu ứng (cầu vồng tĩnh/sóng/đổi màu/nhịp thở/phím bấm/sóng lan), độ sáng/tốc độ/7màu, DataStore lưu riêng và preview chạm được. Chỉ thêm viền sáng, không sửa engine/decoder/IME/voice/glide/geometry/nhãn/màu chữ; tắt RGB trả về pixel cũ. Toán HSV theo vị trí/thời gian, phản hồi suy giảm theo tuổi/khoảng cách; tự viết, chỉ tham khảo nguyên lý QMK.
+- [x] QA RGB trên PC + APK release: 14 test mới model/render/persistence/lifecycle; callback/bounds giữ nguyên, ảnh OFF→ON→OFF chính xác sáng/tối; ngang/API26; idle/ẩn/off/detach/tiết kiệm pin dừng frame, fallback không motion. Toàn bộ 190 test: 189 đạt, 1 skip; assembleRelease/lint đạt, 0 lỗi/22 cảnh báo. 0.6.10/code25 ký bằng khóa release cũ, manifest non-debug; ảnh native graphics PC trong outputs/*rgb*-pc.png. Không push/publish.
+- [x] Cài APK0.6.10 release lên Redmi theo yêu cầu mới: install -r thành công; version25/0.6.10/non-debug, firstInstallTime giữ nguyên, Luma vẫn mặc định; không gỡ app/xóa dữ liệu.
+- [~] Theo yêu cầu tiếp theo: review diff/source và bỏ qua file riêng, commit/push source0.6.10 lên main; không tạo tag/Release/upload APK.
+- [ ] QA RGB máy thật: sáng/tối/dọc/ngang, preview Cài đặt, idle/typing/profile, reduced motion/tiết kiệm pin. Đã cài nhưng chưa bật/thử RGB hoặc kết luận hiệu năng/hao pin.
+
+APK: outputs/LumaKeyboard-0.6.10-release.apk; SHA256 212aea884a98a966ff114d37a8af8f48501d25f42837771be36e112ba9787142. Public release vẫn v0.6.9.

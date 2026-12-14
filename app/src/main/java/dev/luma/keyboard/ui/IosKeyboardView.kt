@@ -79,6 +79,7 @@ class IosKeyboardView(context: Context) : View(context) {
     private val rect = RectF()
     private var pressedKeys=BooleanArray(64)
     private var bodyCache: HardwareKeyCache?=null
+    private val rgbLight=dev.luma.keyboard.ui.rgb.RgbLightLayer(this)
     private var frameUnit=1f
     private var frameFontScale=1f
     private var lastTextSize=Float.NaN
@@ -164,6 +165,7 @@ class IosKeyboardView(context: Context) : View(context) {
         val glideChanged = prefs.glide != preferences.glide
         val recentsChanged = prefs.recentEmoji != preferences.recentEmoji
         preferences = prefs; policy = editor; shifted = shift; capsLock = locked
+        rgbLight.update(prefs.rgb)
         if(policyChanged) {
             cancelTouches(); searching = false; query = ""
             mode = if(policy.numeric) LayoutMode.NUMBER_PAD else LayoutMode.LETTERS
@@ -221,7 +223,7 @@ class IosKeyboardView(context: Context) : View(context) {
         return header
     }
 
-    fun resetTouchState() { cancelTouches();toolsExpanded=false; searching = false; query = "";mode=if(policy.numeric)LayoutMode.NUMBER_PAD else LayoutMode.LETTERS;updateEmoji(); rebuild(); requestLayout(); invalidate() }
+    fun resetTouchState() { rgbLight.clear();cancelTouches();toolsExpanded=false; searching = false; query = "";mode=if(policy.numeric)LayoutMode.NUMBER_PAD else LayoutMode.LETTERS;updateEmoji(); rebuild(); requestLayout(); invalidate() }
     fun closePanel(): Boolean {
         if(mode == LayoutMode.EMOJI || searching) { mode = LayoutMode.LETTERS; searching = false; query = ""; rebuild(); requestLayout(); invalidate(); return true }
         return false
@@ -239,7 +241,7 @@ class IosKeyboardView(context: Context) : View(context) {
         val wanted = (topHeight + rows * rowHeight + footerHeight + extra).roundToInt()
         setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec),resolveSize(wanted,heightMeasureSpec))
     }
-    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w,h,oldw,oldh); if(android.os.Build.VERSION.SDK_INT>=29) { if(bodyCache==null)bodyCache=HardwareKeyCache();bodyCache?.resize(w,h) }; cancelTouches(); rebuild() }
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) { super.onSizeChanged(w,h,oldw,oldh);rgbLight.clear(); if(android.os.Build.VERSION.SDK_INT>=29) { if(bodyCache==null)bodyCache=HardwareKeyCache();bodyCache?.resize(w,h) }; cancelTouches(); rebuild() }
     private fun rebuild() {
         ImePerformance.event(1)
         bodyCache?.invalidate()
@@ -377,6 +379,7 @@ class IosKeyboardView(context: Context) : View(context) {
             if(!cached || header || (pressedKeys[index] && !footer))drawKey(canvas,key,pressedKeys[index],cursor,shadow=!cached || header)
             if(index==hovered) { paint.style=Paint.Style.STROKE; paint.strokeWidth=2*dp; paint.color=Color.rgb(0,122,255); canvas.drawRect(key.bounds,paint); paint.style=Paint.Style.FILL }
         }
+        if(rgbLight.enabled)drawRgbLights(canvas,cursor)
         for(p in presses.values) {
             val key=keys.getOrNull(p.index) ?: continue
             if(p.alternatives.isNotEmpty()) {
@@ -399,6 +402,27 @@ class IosKeyboardView(context: Context) : View(context) {
             canvas.drawPath(iconPath,paint);paint.style=Paint.Style.FILL
         }
     }
+    private fun litKey(key: DrawKey)=mode!=LayoutMode.EMOJI && key.bounds.top>=topHeight && key.bounds.top<height-footerHeight-1 && !sideTool(key) && key.value !in toolValues
+    private fun drawRgbLights(canvas: Canvas,cursor: Boolean) {
+        val active=!cursor && mode!=LayoutMode.EMOJI && boardWidth>0f && rowHeight>0f
+        val now=android.os.SystemClock.uptimeMillis()
+        if(active)for(key in keys)if(litKey(key)) {
+            val gap=(if(sideWidth>0)4.5f else 3f)*unit
+            val extra=(100-preferences.keyScale.coerceIn(70,115))*.08f*unit
+            rgbLight.drawKey(canvas,key.bounds,min(key.bounds.width()*.25f,max(dp,gap+extra)),
+                min(key.bounds.height()*.22f,preferences.verticalGap.coerceIn(2,12)*unit),
+                (if(ios26)8.5f else 5f)*unit,unit,(key.bounds.centerX()-boardLeft)*10f/boardWidth,
+                (key.bounds.centerY()-topHeight)/rowHeight,now)
+        }
+        rgbLight.finishFrame(now,active)
+    }
+    private fun lightPress(index: Int) {
+        if(!rgbLight.enabled || policy.password || policy.noLearning || boardWidth<=0f || rowHeight<=0f)return
+        val key=keys.getOrNull(index) ?: return
+        if(litKey(key))rgbLight.press((key.bounds.centerX()-boardLeft)*10f/boardWidth,(key.bounds.centerY()-topHeight)/rowHeight)
+    }
+    /** Read-only settings preview: light feedback only, no key activation or editor access. */
+    fun previewLightingAt(x: Float,y: Float){lightPress(hit(x,y));invalidate()}
     private fun drawKey(canvas: Canvas,key: DrawKey,pressed: Boolean,cursor: Boolean,shadow: Boolean=true) {
         val unit=frameUnit;val dark=dark;val foregroundColor=foregroundColor
         val footer=key.bounds.top>=height-footerHeight-1 || sideTool(key)
@@ -521,6 +545,7 @@ class IosKeyboardView(context: Context) : View(context) {
                 val p=Press(index,event.getX(i),event.getY(i),event.getX(i),event.getY(i),origin=keys[index].value,physical=keys[physical].value); val id=event.getPointerId(i)
                 glideStroke.clear()
                 presses[id]=p; onFeedback()
+                lightPress(index)
                 if(keys[index].value=="DELETE") { activate("DELETE");p.handled=true }
                 scheduleLongPress(id,p)
             }
@@ -637,7 +662,10 @@ class IosKeyboardView(context: Context) : View(context) {
     private val searchText get() = query.split(' ').joinToString(" ") { raw -> dev.luma.keyboard.engine.VietnameseComposer.render(raw,preferences.language).takeIf { it==raw || dev.luma.keyboard.engine.VietnameseSpelling.valid(it) } ?: raw }
     private fun updateEmoji() { emojiResults=(if(searching || query.isNotBlank()) repository?.search(searchText,preferences.recentEmoji,query) else repository?.group(group,preferences.recentEmoji))?.map { it.glyph } ?: emptyList() }
     private fun cancelTouches() { presses.values.forEach { it.job?.let(handler::removeCallbacks) };if(presses.values.any { it.cursor })onKey("CURSOR_END"); presses.clear();glideStroke.clear();invalidate() }
-    override fun onDetachedFromWindow() { cancelTouches();super.onDetachedFromWindow() }
+    override fun onAttachedToWindow(){super.onAttachedToWindow();rgbLight.refreshVisibility()}
+    override fun onWindowVisibilityChanged(visibility: Int){super.onWindowVisibilityChanged(visibility);rgbLight.refreshVisibility();if(visibility==VISIBLE && rgbLight.enabled)invalidate()}
+    override fun onVisibilityChanged(changedView: View,visibility: Int){super.onVisibilityChanged(changedView,visibility);rgbLight.refreshVisibility()}
+    override fun onDetachedFromWindow() { rgbLight.detach();cancelTouches();super.onDetachedFromWindow() }
     override fun performClick(): Boolean { super.performClick();return true }
 
     // Virtual children make every canvas key independently discoverable and clickable by TalkBack.
@@ -664,7 +692,7 @@ class IosKeyboardView(context: Context) : View(context) {
         override fun performAction(virtualViewId: Int,action: Int,arguments: Bundle?): Boolean {
             val key=keys.getOrNull(virtualViewId) ?: return false
             when(action) {
-                AccessibilityNodeInfo.ACTION_CLICK -> { activate(key.value);onFeedback();return true }
+                AccessibilityNodeInfo.ACTION_CLICK -> { lightPress(virtualViewId);activate(key.value);onFeedback();return true }
                 AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS -> { hovered=virtualViewId;sendVirtualEvent(virtualViewId,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);invalidate();return true }
                 AccessibilityNodeInfo.ACTION_CLEAR_ACCESSIBILITY_FOCUS -> { hovered=-1;sendVirtualEvent(virtualViewId,AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUS_CLEARED);invalidate();return true }
             }

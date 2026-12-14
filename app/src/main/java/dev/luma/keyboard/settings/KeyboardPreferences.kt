@@ -32,7 +32,8 @@ data class KeyboardPreferences(
     val recentEmoji: List<String> = emptyList(),
     val glide: Boolean = true,
     val handwritingTag: String = "zh-Hans",
-    val options: TypingOptions=TypingOptions()
+    val options: TypingOptions=TypingOptions(),
+    val rgb: RgbLightingOptions=RgbLightingOptions()
 )
 
 class SettingsStore(context: Context) {
@@ -57,7 +58,8 @@ class SettingsStore(context: Context) {
             recentEmoji = p[stringPreferencesKey("recent")]?.split('|')?.filter { it.isNotBlank() }?.take(32) ?: emptyList(),
             glide=p[booleanPreferencesKey("glide")] ?: true,
             handwritingTag=p[stringPreferencesKey("handwritingTag")] ?: "zh-Hans",
-            options=OptionsCodec.decode(p[stringPreferencesKey("options")])
+            options=OptionsCodec.decode(p[stringPreferencesKey("options")]),
+            rgb=RgbOptionsCodec.decode(p[stringPreferencesKey("rgbLighting")])
         )
     }
     suspend fun save(p: KeyboardPreferences) { store.edit {
@@ -78,7 +80,10 @@ class SettingsStore(context: Context) {
         it[booleanPreferencesKey("glide")]=p.glide
         it[stringPreferencesKey("handwritingTag")]=p.handwritingTag
         it[stringPreferencesKey("options")]=OptionsCodec.encode(p.options)
+        it[stringPreferencesKey("rgbLighting")]=RgbOptionsCodec.encode(p.rgb)
     } }
+    /** Lighting UI edits only its own key, preserving concurrent language/typing changes. */
+    suspend fun setRgb(value: RgbLightingOptions) {store.edit {it[stringPreferencesKey("rgbLighting")]=RgbOptionsCodec.encode(value)}}
     suspend fun setLanguage(language: InputLanguage) { store.edit {
         val key=stringPreferencesKey("enabledLanguages")
         val enabled=EnabledLanguages.normalize(it[key]?.split('|')?.mapNotNull { name -> InputLanguage.entries.find { l -> l.name==name } } ?: EnabledLanguages.defaults)

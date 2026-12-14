@@ -1,21 +1,28 @@
-# Luma 0.6.9/code24 — vuốt kiểu iPhone, sửa theo góp ý FB; đã cài Redmi
-Ngày 2026-12-14. Dự án chuyển sang `C:\DU AN CODE\LumaKeyboard` (clone từ GitHub; thư mục Codex cũ đã xóa; .signing, work/*.py, ảnh mẫu work/reference-attachments đã chép). Đã commit 8a6bcfa, push main, GitHub Release v0.6.9 (Latest, APK + .sha256, tải lại từ GitHub SHA khớp). Đã gỡ APK + .sha256 của v0.6.8 trên Releases (bản local vẫn ở outputs/).
-APK outputs/LumaKeyboard-0.6.9-release.apk SHA ca1531207f337dbe87499b783d36076efbf140b50cf195e246cc5b7f27703b03, khóa release, install -r Redmi (firstInstallTime giữ, Luma là bàn phím mặc định trên Redmi).
-176 unit (1 skip), lint 0 lỗi / 22 cảnh báo (trước 21 — chưa xem cảnh báo mới).
+# Luma 0.6.10/code25 — đã cài release RGB lên Redmi
+Ngày 2026-12-14. Repo C:\DU AN CODE\LumaKeyboard. User yêu cầu commit/push source0.6.10 lên main; đang thực hiện, không tạo tag/Release hoặc upload APK. Public Release vẫn v0.6.9.
 
-## Mới trong 0.6.9
-- Vuốt có dấu Telex kiểu iPhone (bóng = b·o·n·g·s, người = n·g·u·o·i·w·f) + vuốt cả cụm từ (assets/glide/vi-phrases.txt, 296 cụm). GlideDecoder.keyPaths/phrases; lọc độ dài nét trước DTW. Benchmark JVM (GlideBenchmarkTest → app/build/glide-benchmark.txt): kiểu iPhone top1 18.7%→87.5%, kiểu cũ giữ 68%, cụm 0%→94.9%/98.4%. ~11–14 ms/nét trên PC (cũ ~4–8) — cần đo trên máy.
-- Telex "w" đứng riêng = ư (tw→tư); ww→w; từ tiếng Anh tự về w. Redmi Chrome đạt.
-- Cài đặt › Dịch: công tắc ẩn nút 文A. Hàng dưới cùng dọc 50→40.
-- Bàn phím trống (chỉ thanh gợi ý): HardwareKeyCache không discard display list nữa, rebuild() luôn invalidate(). Chưa tái hiện được lỗi gốc.
+## Đã làm
+- RGB mặc định tắt: 6 hiệu ứng (tĩnh/sóng/đổi màu/thở/theo phím/sóng lan), sáng/tốc độ/cầu vồng/7 màu; Giao diện → Đèn RGB 7 màu, preview chạm thử không nhập chữ.
+- Lớp viền Canvas riêng, không đổi engine/IME/voice/glide/hitbox/chữ/nền phím. DataStore chỉ chỉnh khóa RGB riêng. QMK chỉ tham khảo nguyên lý; Kotlin viết độc lập.
+- Build release + 190 test: 189 đạt, 1 skip; lint 0 lỗi/22 cảnh báo. 14 test mới: model/persistence/render/bounds/callback/OFF→ON→OFF/API26/ngang/lifecycle/power saver.
+- Ảnh PC đã xem: outputs/Luma-0.6.10-rgb-light-pc.png và rgb-dark-pc.png. Không phải ảnh điện thoại.
+- APK outputs/LumaKeyboard-0.6.10-release.apk + .sha256, đã ký khóa release cũ; version25/0.6.10, non-debug, arm64-v8a + x86_64.
+- SHA256 212aea884a98a966ff114d37a8af8f48501d25f42837771be36e112ba9787142.
+- Cert SHA256 5a190eaa03bf8369d22449b47c01879d23764bf445da338a8148e0d6c403f9e8.
 
-## Tiếp theo
-1. Nhờ người báo thử 0.6.9: bàn phím trống, vuốt có dấu/cụm, hàng dưới.
-2. Chrome/Edge "từ cuối ra phím Telex thô": không tái hiện trên Redmi+Chrome — cần thông tin người báo. Edge dùng bàn phím mặc định của máy: chưa kiểm (Redmi không có Edge).
-3. Thử tay vuốt trên máy (adb không mô phỏng được nét vuốt); đo thời gian decode trên máy.
-4. Chờ user quyết: học độ lệch chạm riêng từng người (như iOS); tablet; "chuyển số→chữ" (cần hỏi lại).
+## Chờ thử máy
+- User yêu cầu cài Redmi sau khi APK xong: install -r thành công trên 7e34b69b; xác minh version25/0.6.10/non-debug, firstInstallTime giữ 2026-12-05 11:21:56; Luma vẫn là IME mặc định. Chưa bật RGB/thử giao diện hoặc đo độ mượt/pin/nhiệt trên máy.
+- Khi user rảnh: thử RGB sáng/tối/dọc/ngang/preview, tắt mở, ẩn/hiện, tiết kiệm pin/giảm animation, profile typing/idle. Không gỡ app hoặc đổi bàn phím bảo mật OEM.
+- Test lifecycle có fixture windowVisibility riêng vì Robolectric API35 giữ GONE; production vẫn kiểm đủ attached/isShown/windowVisibility.
+
+## Bug/backlog cũ0.6.9
+- Vùng phím trống: đã sửa cache/invalidate nhưng chưa tái hiện lỗi gốc; chờ người báo xác nhận.
+- Vuốt Telex/cụm: JVM tốt hơn, cần thử tay và đo thời gian trên máy.
+- Edge/Chrome Telex thô/cuối từ và Edge đổi IME: chưa tái hiện đầy đủ, cần thông tin người báo.
 
 ## Lưu ý
-- Redmi 7e34b69b. adb: C:/DevTools/android-sdk/platform-tools/adb.exe (helper work/qa-050.py dùng đường này). Git Bash đổi đường /data/... → dùng MSYS_NO_PATHCONV=1.
-- Build `.\gradlew.bat :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease`, ký `scripts/sign-personal-release.ps1` (SDK mặc định C:/DevTools/android-sdk). Khóa .signing không đưa Git.
-- Repo public daitn02/luma-keyboard; Release mới nhất v0.6.9. Máy này đặt git user.name/email cục bộ cho repo = daitn02 + noreply.
+- docs/systems/rgb-lighting.md ghi kiến trúc, thuật toán, nguồn QMK và giới hạn kiểm chứng.
+- JDK C:/Program Files/Eclipse Adoptium/jdk-17.0.20.101-hotspot; SDK C:/DevTools/android-sdk (local.properties đã sửa).
+- Build .\gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease; ký scripts/sign-personal-release.ps1. Giữ .signing, không tạo khóa mới/đưa vào Git.
+- work/qa-050.py có thể đọc XML cũ nếu uiautomator trả null root; phải kiểm stdout và độ mới trước khi dùng. Không dùng ảnh/XML cũ làm nghiệm thu.
+- docs/ROADMAP.md đã có thay đổi của user trước lượt này; đã giữ lại.

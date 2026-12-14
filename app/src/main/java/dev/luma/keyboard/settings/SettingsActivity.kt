@@ -79,7 +79,7 @@ class SettingsActivity : ComponentActivity() {
             BackHandler(enabled=screen!=0) { screen=0 }
             CompositionLocalProvider(LocalPalette provides palette) {
                 Column(Modifier.fillMaxSize().background(palette.background).statusBarsPadding().navigationBarsPadding().imePadding()) {
-                    val title=when(screen) { 1->"Gõ thử";2->"Ngôn ngữ";3->"Giao diện";4->"Phản hồi bàn phím";5->"Quyền riêng tư";6->"Bàn phím một tay";7->"Nguồn và giấy phép";8->"Viết tay";9->"Lựa chọn ưu tiên";10->"Chỉnh sửa và đề xuất";11->"Từ điển cá nhân";12->"Bảng nhớ tạm";13->"Nhập bằng giọng nói";14->"Dịch";else->"Bàn phím" }
+                    val title=when(screen) { 1->"Gõ thử";2->"Ngôn ngữ";3->"Giao diện";4->"Phản hồi bàn phím";5->"Quyền riêng tư";6->"Bàn phím một tay";7->"Nguồn và giấy phép";8->"Viết tay";9->"Lựa chọn ưu tiên";10->"Chỉnh sửa và đề xuất";11->"Từ điển cá nhân";12->"Bảng nhớ tạm";13->"Nhập bằng giọng nói";14->"Dịch";15->"Đèn RGB 7 màu";else->"Bàn phím" }
                     Box(Modifier.fillMaxWidth().heightIn(min=54.dp).padding(horizontal=8.dp)) {
                         Label(title,17,true,modifier=Modifier.align(Alignment.Center).padding(horizontal=64.dp,vertical=16.dp))
                         if(screen!=0) Box(Modifier.align(Alignment.CenterStart).size(48.dp).semantics { contentDescription="Quay lại Bàn phím" }.clickable(role=Role.Button) { screen=0 },contentAlignment=Alignment.Center) { Chevron(false,palette.accent) }
@@ -146,6 +146,7 @@ class SettingsActivity : ComponentActivity() {
                             }
                             Footnote("Bật các bàn phím bạn muốn dùng. Chạm địa cầu để chuyển giữa các bàn phím đã bật. Tiếng Nhật Romaji→Kana; chuyển Kana→Kanji cần bộ máy riêng.")
                         } else if(screen==3) {
+                            Group("") {SettingsLink("Đèn RGB 7 màu",if(prefs.rgb.enabled)"Bật" else "Tắt") {screen=15}}
                             Group("GIAO DIỆN") {
                                 Choices(KeyboardTheme.entries,prefs.theme,{ when(it) { KeyboardTheme.SYSTEM->"Tự động";KeyboardTheme.LIGHT->"Sáng";KeyboardTheme.DARK->"Tối" } }) { scope.launch { store.save(prefs.copy(theme=it)) } }
                             }
@@ -168,6 +169,8 @@ class SettingsActivity : ComponentActivity() {
                             Group("") {SettingsLink("Khôi phục kích thước mặc định","") {scope.launch {store.save(prefs.copy(rowHeight=54,landscapeRowHeight=36,keyScale=100,verticalGap=6,options=prefs.options.copy(systemFontSize=true,fontSize=100)))}}}
                             FontOptions(prefs.options) { scope.launch { store.save(prefs.copy(options=it)) } }
                             Footnote("Tự động thay đổi giao diện sáng hoặc tối theo cài đặt của điện thoại.")
+                        } else if(screen==15) {
+                            RgbLightingSettings(prefs) {value ->scope.launch {store.setRgb(value)}}
                         } else if(screen==9) {
                             KeyOptions(prefs.options) { scope.launch { store.save(prefs.copy(options=it)) } }
                         } else if(screen==10) {
@@ -264,22 +267,73 @@ class SettingsActivity : ComponentActivity() {
     }
 }
 
-@Composable private fun KeyboardSizePreview(prefs: KeyboardPreferences) {
+@Composable private fun KeyboardSizePreview(prefs: KeyboardPreferences,lightingInteractive: Boolean=false) {
     var horizontal by remember {mutableStateOf(false)}
     val p=LocalPalette.current
     Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
-        Group("XEM TRƯỚC") {Choices(listOf(false,true),horizontal,{if(it)"Xoay ngang" else "Dựng dọc"}) {horizontal=it}}
+        if(!lightingInteractive)Group("XEM TRƯỚC") {Choices(listOf(false,true),horizontal,{if(it)"Xoay ngang" else "Dựng dọc"}) {horizontal=it}}
         key(horizontal) {
             AndroidView(factory={context ->
                 val config=android.content.res.Configuration(context.resources.configuration)
                 config.orientation=if(horizontal)android.content.res.Configuration.ORIENTATION_LANDSCAPE else android.content.res.Configuration.ORIENTATION_PORTRAIT
                 dev.luma.keyboard.ui.IosKeyboardView(context.createConfigurationContext(config)).apply {
                     importantForAccessibility=android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                    setOnTouchListener {_,_->true}
+                    setOnTouchListener {view,event ->
+                        if(lightingInteractive) {
+                            if(event.actionMasked==android.view.MotionEvent.ACTION_DOWN)previewLightingAt(event.x,event.y)
+                            if(event.actionMasked==android.view.MotionEvent.ACTION_UP)view.performClick()
+                        }
+                        true
+                    }
                 }
             },update={it.updateState(prefs,dev.luma.keyboard.engine.EditorPolicy(1),false,false)},modifier=Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(p.surface))
         }
-        Footnote("Thay đổi được áp dụng ngay. Dùng Gõ thử ở màn hình chính để thử cảm giác chạm.")
+        Footnote(if(lightingInteractive)"Chạm vào hình bàn phím để thử đèn. Bản xem trước không nhập văn bản." else "Thay đổi được áp dụng ngay. Dùng Gõ thử ở màn hình chính để thử cảm giác chạm.")
+    }
+}
+
+@Composable private fun RgbLightingSettings(prefs: KeyboardPreferences,save: (RgbLightingOptions)->Unit) {
+    val o=prefs.rgb;val p=LocalPalette.current
+    Group("") {Toggle("Bật đèn RGB",o.enabled) {save(o.copy(enabled=it))}}
+    Footnote("Viền sáng lấy cảm hứng từ bàn phím cơ. Màu chữ và cách gõ giữ nguyên; tắt đèn để trở về giao diện thường.")
+    if(o.enabled) {
+        Group("HIỆU ỨNG") {
+            RgbEffect.entries.chunked(2).forEach {row ->
+                Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=4.dp),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+                    row.forEach {effect ->
+                        val chosen=o.effect==effect
+                        Box(Modifier.weight(1f).heightIn(min=52.dp).clip(RoundedCornerShape(9.dp))
+                            .background(if(chosen)p.accent.copy(alpha=.14f)else p.background)
+                            .selectable(chosen,role=Role.RadioButton){save(o.copy(effect=effect))}.padding(horizontal=8.dp,vertical=12.dp),contentAlignment=Alignment.Center) {
+                            Label(effect.label,14,color=if(chosen)p.accent else p.text)
+                        }
+                    }
+                }
+            }
+        }
+        KeyboardSizePreview(prefs.copy(options=prefs.options.copy(suggestionStrip=false)),lightingInteractive=true)
+        Group("ĐIỀU CHỈNH") {
+            Stepper("Độ sáng đèn",o.brightness,15,100,5,"${o.brightness}%") {save(o.copy(brightness=it))}
+            if(o.effect!=RgbEffect.STATIC_RAINBOW) {Separator();Stepper("Tốc độ đèn",o.speed,1,5,1,listOf("Rất chậm","Chậm","Vừa","Nhanh","Rất nhanh")[o.speed.coerceIn(1,5)-1]) {save(o.copy(speed=it))}}
+        }
+        if(o.effect in listOf(RgbEffect.BREATHING,RgbEffect.REACTIVE,RgbEffect.RIPPLE)) {
+            Group("MÀU ĐÈN") {Toggle("Đổi màu theo cầu vồng",o.rainbow) {save(o.copy(rainbow=it))}}
+            if(!o.rainbow)Group("TÔNG MÀU · ${o.tone.label}") {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(8.dp)) {
+                    RgbTone.entries.forEach {tone ->
+                        val chosen=o.tone==tone
+                        Box(Modifier.size(48.dp).semantics {contentDescription="Đèn màu ${tone.label}"}.selectable(chosen,role=Role.RadioButton){save(o.copy(tone=tone))},contentAlignment=Alignment.Center) {
+                            Canvas(Modifier.size(30.dp)) {
+                                drawCircle(Color(android.graphics.Color.HSVToColor(floatArrayOf(tone.hue,.88f,1f))))
+                                if(chosen)drawCircle(p.text,style=Stroke(2.dp.toPx()))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Footnote("Đèn tự dừng khi bàn phím ẩn. Khi máy giảm chuyển động hoặc tiết kiệm pin, đèn chuyển sang màu tĩnh. Hiệu ứng chạm không lưu nội dung gõ.")
+        Group("") {SettingsLink("Khôi phục đèn mặc định","") {save(RgbLightingOptions())}}
     }
 }
 

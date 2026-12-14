@@ -63,3 +63,6 @@ User hỏi về kho GIF, cho lên kế hoạch rồi trả lời "không cần g
 
 ##2026-12-06 — Thêm Gemini làm nguồn dịch trực tuyến
 Google Cloud Translation ở Việt Nam đòi nạp trước (~800k) mới bật thanh toán. Không dùng endpoint Google Dịch không chính thức (vi phạm điều khoản). Chọn Gemini API (key Google AI Studio, gói miễn phí không cần thẻ) làm nguồn thứ hai, user chọn trong Cài đặt › Dịch; Cloud Translation vẫn giữ. Gói miễn phí giới hạn lượt/phút nên chờ ~900ms sau khi dừng gõ; Google có thể dùng dữ liệu gói miễn phí để cải thiện sản phẩm — ghi rõ trong Cài đặt. Kết quả Gemini không gắn nhãn "powered by Google Translate".
+
+##2026-12-14 — RGB là lớp viền tùy chọn
+Theo user, ngoàiRGB giữ cốt lõi0.6.9 nguyên vẹn. Mặc địnhOFF; cấu hình JSON riêng/setRgb atomic; toán/Canvas tựviết, chỉ tham khảo nguyên lý QMK (HSV spatial/temporal và distance decay). Không đổi màu glyph/fill/hitbox, không lưu text hay keycode. Cachebody giữ nguyên, overlay30fps visible-only; giảm chuyển động/power-save tĩnh. Không thêmdependency hoặc quyền; bảnreleaseđổi0.6.10/code25 saukiểmchứng. Không tựpush haytạoRelease.
