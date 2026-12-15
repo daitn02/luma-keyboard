@@ -2,7 +2,7 @@
 
 Nguồn: hai bản yêu cầu tại `docs/requirements/`; bản master bổ sung được ưu tiên.
 `[ ]` chưa làm · `[~]` đang làm · `[x]` đã build và kiểm chứng theo phạm vi ghi trong STATUS.
-Tiến độ mới nhất (2026-12-15): 0.6.11/code26 release thêm 5 nền động dưới phím (khói/koi/nước/cực quang/đom đóm), đã ký khóa cũ và cài Redmi; 30 FPS, gõ nhanh không giật. 209 test (0 lỗi, 1 skip), lint 0 lỗi. Source đã commit main, chưa push.
+Tiến độ mới nhất (2026-12-15): 0.6.11/code26 release thêm 5 nền động dưới phím (khói/koi/nước/cực quang/đom đóm), đã ký khóa cũ và cài Redmi; 30 FPS, gõ nhanh không giật. 209 test (0 lỗi, 1 skip), lint 0 lỗi. Đã push main (33e2bac) và phát hành Release v0.6.11 (Latest, APK+SHA256 xác minh khớp).
 
 Đã chạy chạm thật trên Redmi, theme live và xoay dọc/ngang trong fixture; lượt0.2 bổ sung các nhóm chức năng từ8ảnh Gboard. Ma trận ứng dụng, micro câu nói thật, quyền screenshot, hiệu năng, một tay trên máy và accessibility vẫn cần nghiệm thu riêng.
 
@@ -213,6 +213,7 @@ Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả ph�
 - [x] Nền động lượt 3 (phản hồi user "cá tăng động khi gõ"): chỉ con koi gần nhất trong 0.32 phản ứng, tránh nhẹ (≤1.3× tốc độ thêm, rẽ ≤1.2 rad), hồi 3 s; gõ đều → hồ "quen" (koiStir>3) không phản ứng. Tối ưu: cực quang ~70 sprite (cột rộng hơn), hồ koi tô phẳng thay 2 sprite toàn màn. 2 test koi mới; 210 test 0 lỗi/1 skip, lint 0 lỗi/21 cảnh báo; SHA ae02ca1fc3b5e5ac235f256425e1db228abab162e34d1cf9887d17336cd93f99.
 - [x] OPPO PLG110 0.6.10→0.6.11 install -r không cần hộp thoại, firstInstallTime giữ, Luma mặc định. Tối dọc: 5 kiểu 30.3 FPS rảnh; gõ 25–28 phím/s: sau tối ưu koi max 14.0ms janky 1/184, cực quang max 15.4ms janky 1/187 (trước 18.7/5 và 17.9/15); khói/nước/đom đóm max ≤13.3ms janky 0. Đã trả OPPO về RGB "Sóng lan khi gõ", giao diện tự động, tắt xoay.
 - [x] Đã cài bản cuối (SHA ae02ca1f…) lên Redmi bằng install -r; version 0.6.11, firstInstallTime giữ, Luma mặc định, kiểu Cá koi.
+- [x] Theo yêu cầu user: audit nguồn công khai sạch (bỏ serial máy khỏi ROADMAP trước khi push), push main 33e2bac, Release v0.6.11 kèm APK/.sha256, tải lại SHA khớp rồi đặt Latest; giữ v0.6.10.
 - [ ] Nền động: đo pin/nhiệt ~10 phút, thử tiết kiệm pin/giảm chuyển động trên máy thật.
 
 APK: outputs/LumaKeyboard-0.6.10-release.apk; SHA256 212aea884a98a966ff114d37a8af8f48501d25f42837771be36e112ba9787142. Public release: https://github.com/daitn02/luma-keyboard/releases/tag/v0.6.10 .

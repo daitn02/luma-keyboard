@@ -1,5 +1,5 @@
-# Luma 0.6.11/code26 — nền động dưới phím, đã cài Redmi
-Ngày 2026-12-15. Repo C:\DU AN CODE\LumaKeyboard. Source đã commit lên main, chưa push (0.6.10 vẫn là bản Release công khai).
+# Luma 0.6.11/code26 — nền động dưới phím, đã phát hành
+Ngày 2026-12-15. Repo C:\DU AN CODE\LumaKeyboard. Source đã push main (33e2bac); GitHub Release v0.6.11 là Latest (tag tại 33e2bac), kèm APK + .sha256, đã tải lại xác minh SHA khớp trước khi công khai: https://github.com/daitn02/luma-keyboard/releases/tag/v0.6.11 . Giữ Release v0.6.10.
 
 ## Đã làm
 - 5 kiểu "NỀN DƯỚI PHÍM" trong Giao diện → Đèn RGB và nền động (chung enum RgbEffect, khóa DataStore rgbLighting): Khói màu (chạm → khói lan + sáng dưới kính), Cá koi (5 giống, texture tự vẽ thủ tục, uốn bằng drawBitmapMesh, bóng đổ, vây vẫy, lá sen), Gợn nước, Cực quang (4 màn màu), Đom đóm. Phím chuyển kính mờ trong suốt khi bật.
