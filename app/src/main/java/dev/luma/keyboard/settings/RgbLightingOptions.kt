@@ -2,9 +2,12 @@ package dev.luma.keyboard.settings
 
 import org.json.JSONObject
 
-enum class RgbEffect(val label: String) {
+/** [ambient] effects paint a moving scene beneath translucent key faces instead of lighting the key edges. */
+enum class RgbEffect(val label: String,val ambient: Boolean=false,val tinted: Boolean=false) {
     RAINBOW_WAVE("Sóng cầu vồng"), STATIC_RAINBOW("Cầu vồng tĩnh"),
-    COLOR_CYCLE("Đổi màu"), BREATHING("Nhịp thở"), REACTIVE("Sáng theo phím"), RIPPLE("Sóng lan khi gõ")
+    COLOR_CYCLE("Đổi màu"), BREATHING("Nhịp thở",tinted=true), REACTIVE("Sáng theo phím",tinted=true), RIPPLE("Sóng lan khi gõ",tinted=true),
+    SMOKE("Khói màu",ambient=true,tinted=true), KOI("Cá koi",ambient=true), WATER("Gợn nước",ambient=true,tinted=true),
+    AURORA("Cực quang",ambient=true), FIREFLIES("Đom đóm",ambient=true,tinted=true)
 }
 enum class RgbTone(val label: String,val hue: Float) {
     RED("Đỏ",0f), ORANGE("Cam",30f), YELLOW("Vàng",60f), GREEN("Lục",120f),

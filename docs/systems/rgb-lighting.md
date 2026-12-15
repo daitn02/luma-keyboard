@@ -40,3 +40,12 @@ Preview trong Cài đặt dùng chính `IosKeyboardView`, nhận tọa độ đ�
 - [Cycle all](https://raw.githubusercontent.com/qmk/qmk_firmware/master/quantum/rgb_matrix/animations/cycle_all_anim.h)
 - [Breathing](https://raw.githubusercontent.com/qmk/qmk_firmware/master/quantum/rgb_matrix/animations/breathing_anim.h)
 - [Solid splash](https://raw.githubusercontent.com/qmk/qmk_firmware/master/quantum/rgb_matrix/animations/solid_splash_anim.h)
+
+## Nền động dưới phím (0.6.11, 2026-12-15)
+
+Năm kiểu `RgbEffect` có `ambient=true` (Khói màu, Cá koi, Gợn nước, Cực quang, Đom đóm), chọn ở cùng màn hình (nhóm "NỀN DƯỚI PHÍM"). Khi bật, lớp viền `RgbLightLayer` không chạy; `IosKeyboardView` vẽ `AmbientLayer` ngay sau nền và vẽ mặt phím trong suốt (alpha 150 tối/168 sáng) với viền sáng mảnh, nên cảnh hiện dưới lớp kính. Cache RenderNode mặt phím tự ghi lại vì cờ phụ thuộc preferences.
+
+- `AmbientField`: mô phỏng thuần Kotlin (đơn vị: chiều cao = 1). Vòng đệm tối đa 12 lần chạm (chỉ tọa độ/tuổi), 24 luồng khói phụt ra từ chỗ chạm, 14 cụm khói trôi theo trường sin, 5 cá koi (đầu + xương sống follow-the-leader, lang thang, tránh mép/nhau, giật mình bỏ chạy khi chạm), 26 đom đóm. Bước thời gian kẹp 0.1 s; tốc độ chỉ đổi đồng hồ cảnh, phản hồi chạm dùng thời gian thật.
+- `AmbientLayer`: sprite ALPHA_8 tô màu theo paint (cộng màu ADD ở nền tối), không cấp phát mỗi khung. Nhịp `Choreographer.FrameCallback` canh vsync: 30 FPS (API 29+), 20 FPS khi không có cache phần cứng. Chỉ chạy khi attached + shown + window VISIBLE; tiết kiệm pin hoặc tắt animation → hình tĩnh, bỏ phản hồi chạm. Ô mật khẩu/không học: không phản hồi chạm.
+- `KoiArt`: mỗi giống koi được vẽ thủ tục một lần thành texture (thân thon, đổ bóng hình trụ, vảy mờ, mảng màu viền mềm, mắt có điểm sáng, râu, vây lưng, đuôi có tia), mỗi khung uốn bằng `drawBitmapMesh` 16 cột; bóng đáy hồ dùng cùng mesh + ColorFilter; vây ngực/bụng là sprite riêng. Không tài sản ngoài; ảnh tham khảo user gửi chỉ dùng để quan sát tỷ lệ.
+- Kiểm chứng: AmbientFieldTest/AmbientLayerTest; máy Redmi xem STATUS và outputs/ambient-0.6.11/metrics.json.

@@ -29,12 +29,12 @@ internal class RgbLightEngine {
         return when(options.effect) {
             RgbEffect.RAINBOW_WAVE,RgbEffect.COLOR_CYCLE,RgbEffect.BREATHING->true
             RgbEffect.STATIC_RAINBOW->false
-            else->(0 until count).any {now-time[it] in 0 until pulseDuration}
+            else->if(options.effect.ambient)false else (0 until count).any {now-time[it] in 0 until pulseDuration}
         }
     }
     /** x/y are key-grid coordinates (width 10, row height 1), independent of screen orientation. */
     fun color(px: Float,py: Float,now: Long,motion: Boolean=true): Int {
-        if(!options.enabled || !px.isFinite() || !py.isFinite())return 0
+        if(!options.enabled || options.effect.ambient || !px.isFinite() || !py.isFinite())return 0
         val spatial=wrap(px*.1f+py*.035f)
         val phase=(now.coerceAtLeast(0)%cycleDuration).toFloat()/cycleDuration
         if(!motion)return argb(spatial,options.brightness*.0075f)
@@ -63,6 +63,7 @@ internal class RgbLightEngine {
                     }
                 }
             }
+            else->strength=0f
         }
         return argb(hue,strength*options.brightness/100f)
     }

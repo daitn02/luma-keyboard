@@ -2,7 +2,7 @@
 
 Nguồn: hai bản yêu cầu tại `docs/requirements/`; bản master bổ sung được ưu tiên.
 `[ ]` chưa làm · `[~]` đang làm · `[x]` đã build và kiểm chứng theo phạm vi ghi trong STATUS.
-Tiến độ mới nhất (2026-12-14): APK0.6.10/code25 release RGB đã ký và cài đè Redmi; version/non-debug/firstInstallTime/IME mặc định đã xác minh. 190 test (189 đạt, 1 skip), build/lint 0 lỗi. Source0.6.10 đã push main (a70dd39), Release v0.6.10 là Latest; đã dọn Release cũ, giữ tag/lịch sử Git. Chưa nghiệm thu RGB/hiệu năng máy thật.
+Tiến độ mới nhất (2026-12-15): 0.6.11/code26 release thêm 5 nền động dưới phím (khói/koi/nước/cực quang/đom đóm), đã ký khóa cũ và cài Redmi; 30 FPS, gõ nhanh không giật. 209 test (0 lỗi, 1 skip), lint 0 lỗi. Source đã commit main, chưa push.
 
 Đã chạy chạm thật trên Redmi, theme live và xoay dọc/ngang trong fixture; lượt0.2 bổ sung các nhóm chức năng từ8ảnh Gboard. Ma trận ứng dụng, micro câu nói thật, quyền screenshot, hiệu năng, một tay trên máy và accessibility vẫn cần nghiệm thu riêng.
 
@@ -205,5 +205,14 @@ Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả ph�
 - [x] Theo yêu cầu tiếp theo: review diff/source và bỏ qua file riêng, commit/push source0.6.10 lên main (a70dd39); push thành công, không tạo tag/Release/upload APK.
 - [x] User yêu cầu phát hành mới và dọn bản cũ: Release v0.6.10 kèm APK/SHA256, tải lại SHA khớp trước khi công khai, đặt Latest; đã xóa 7 Release cũ hiện diện (v0.6.3–v0.6.9) cùng asset. Kiểm tra danh sách chỉ còn v0.6.10; giữ tag/lịch sử source. Tag v0.6.10 tại5ab6ab3.
 - [ ] QA RGB máy thật: sáng/tối/dọc/ngang, preview Cài đặt, idle/typing/profile, reduced motion/tiết kiệm pin. Đã cài nhưng chưa bật/thử RGB hoặc kết luận hiệu năng/hao pin.
+
+## Hiệu ứng nền dưới phím — yêu cầu 2026-12-15
+- [x] Thêm 5 kiểu nền dưới lớp kính của phím (khói màu lan khi chạm, cá koi texture tự vẽ uốn bằng mesh, gợn nước, cực quang 4 màu, đom đóm) vào cùng bảng chọn "Đèn RGB và nền động"; AmbientField (mô phỏng JVM) + AmbientLayer (vòng đời: chỉ khi hiện, dừng khi ẩn/tắt/detach, tiết kiệm pin/giảm chuyển động → hình tĩnh, không phản hồi chạm ở ô mật khẩu), nhịp Choreographer 30 FPS (20 FPS API<29). 19 test mới (vòng đời/FPS/chọn kiểu/lưu/chạm→khói/mật khẩu/API26/ảnh); toàn bộ 209 test: 0 lỗi, 1 skip; assembleRelease + lint 0 lỗi/21 cảnh báo.
+- [x] Máy thật Redmi 7e34b69b, 0.6.11/code26 release ký khóa cũ, install -r: 5 kiểu đều 30.0 FPS lúc rảnh (khe 33.3ms), khung p95 9.7–14.9ms; gõ nhanh 18–23 phím/s khung max ≤14.7ms, janky 0–1/~420 (tắt hiệu ứng: max 14.1ms). Ảnh máy + metrics: outputs/ambient-0.6.11/ (ảnh PC trong pc/). Chỉ thử giao diện sáng, dọc; chưa đo pin/nhiệt, chưa thử OPPO.
+- [x] Nền động lượt 2: đom đóm giao diện sáng dùng quầng bão hòa + lõi màu (thấy rõ); cực quang ngang giãn cột theo khoảng cách (hết sọc). Redmi tối dọc 5 kiểu + ngang khói/koi/cực quang: đều 30.0 FPS, gõ nhanh max ≤15.2ms, janky 0–2/~400. Build/test 209 (0 lỗi, 1 skip), lint 0 lỗi/21 cảnh báo; SHA aebe3c696d016504269a8692c8fc69e4c435a97a81a633f9f296b2535bd47db7. Đã khôi phục máy: sáng, xoay tự động, Luma mặc định, kiểu Cá koi.
+- [x] Nền động lượt 3 (phản hồi user "cá tăng động khi gõ"): chỉ con koi gần nhất trong 0.32 phản ứng, tránh nhẹ (≤1.3× tốc độ thêm, rẽ ≤1.2 rad), hồi 3 s; gõ đều → hồ "quen" (koiStir>3) không phản ứng. Tối ưu: cực quang ~70 sprite (cột rộng hơn), hồ koi tô phẳng thay 2 sprite toàn màn. 2 test koi mới; 210 test 0 lỗi/1 skip, lint 0 lỗi/21 cảnh báo; SHA ae02ca1fc3b5e5ac235f256425e1db228abab162e34d1cf9887d17336cd93f99.
+- [x] OPPO PLG110 0.6.10→0.6.11 install -r không cần hộp thoại, firstInstallTime giữ, Luma mặc định. Tối dọc: 5 kiểu 30.3 FPS rảnh; gõ 25–28 phím/s: sau tối ưu koi max 14.0ms janky 1/184, cực quang max 15.4ms janky 1/187 (trước 18.7/5 và 17.9/15); khói/nước/đom đóm max ≤13.3ms janky 0. Đã trả OPPO về RGB "Sóng lan khi gõ", giao diện tự động, tắt xoay.
+- [x] Đã cài bản cuối (SHA ae02ca1f…) lên Redmi bằng install -r; version 0.6.11, firstInstallTime giữ, Luma mặc định, kiểu Cá koi.
+- [ ] Nền động: đo pin/nhiệt ~10 phút, thử tiết kiệm pin/giảm chuyển động trên máy thật.
 
 APK: outputs/LumaKeyboard-0.6.10-release.apk; SHA256 212aea884a98a966ff114d37a8af8f48501d25f42837771be36e112ba9787142. Public release: https://github.com/daitn02/luma-keyboard/releases/tag/v0.6.10 .

@@ -22,7 +22,7 @@ internal class RgbLightLayer(private val view: View) {
         override fun onReceive(context: Context?,intent: Intent?) {powerSave=power?.isPowerSaveMode==true;stopFrames();view.invalidate()}
     }
     private val frame=Runnable {pending=false;if(visible())view.invalidate()}
-    val enabled get()=engine.options.enabled
+    val enabled get()=engine.options.enabled && !engine.options.effect.ambient
     private fun visible()=enabled && view.isAttachedToWindow && view.isShown && view.windowVisibility==View.VISIBLE
     fun update(value: RgbLightingOptions){engine.configure(value);refreshVisibility()}
     fun refreshVisibility() {

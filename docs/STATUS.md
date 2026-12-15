@@ -1,29 +1,21 @@
-# Luma 0.6.10/code25 — đã cài release RGB lên Redmi
-Ngày 2026-12-14. Repo C:\DU AN CODE\LumaKeyboard. Source0.6.10 đã push main (a70dd39, docs5ab6ab3); theo yêu cầu mới đã công khai GitHub Release v0.6.10 (Latest), tag tại5ab6ab3, kèm APK/SHA256. Đã tải lại xác minh SHA khớp trước khi công khai và xóa Release cũ; danh sách hiện chỉ còn v0.6.10. Giữ tag cũ và lịch sử source.
+# Luma 0.6.11/code26 — nền động dưới phím, đã cài Redmi
+Ngày 2026-12-15. Repo C:\DU AN CODE\LumaKeyboard. Source đã commit lên main, chưa push (0.6.10 vẫn là bản Release công khai).
 
 ## Đã làm
-- RGB mặc định tắt: 6 hiệu ứng (tĩnh/sóng/đổi màu/thở/theo phím/sóng lan), sáng/tốc độ/cầu vồng/7 màu; Giao diện → Đèn RGB 7 màu, preview chạm thử không nhập chữ.
-- Lớp viền Canvas riêng, không đổi engine/IME/voice/glide/hitbox/chữ/nền phím. DataStore chỉ chỉnh khóa RGB riêng. QMK chỉ tham khảo nguyên lý; Kotlin viết độc lập.
-- Build release + 190 test: 189 đạt, 1 skip; lint 0 lỗi/22 cảnh báo. 14 test mới: model/persistence/render/bounds/callback/OFF→ON→OFF/API26/ngang/lifecycle/power saver.
-- Ảnh PC đã xem: outputs/Luma-0.6.10-rgb-light-pc.png và rgb-dark-pc.png. Không phải ảnh điện thoại.
-- APK outputs/LumaKeyboard-0.6.10-release.apk + .sha256, đã ký khóa release cũ; version25/0.6.10, non-debug, arm64-v8a + x86_64.
-- SHA256 212aea884a98a966ff114d37a8af8f48501d25f42837771be36e112ba9787142.
-- Cert SHA256 5a190eaa03bf8369d22449b47c01879d23764bf445da338a8148e0d6c403f9e8.
-- Release: https://github.com/daitn02/luma-keyboard/releases/tag/v0.6.10 . Đã xóa 7 Release cũ hiện diện (v0.6.3–v0.6.9) cùng asset; v0.4.1 không còn trong API khi bắt đầu dọn. Không xóa file local, tag hoặc lịch sử Git.
+- 5 kiểu "NỀN DƯỚI PHÍM" trong Giao diện → Đèn RGB và nền động (chung enum RgbEffect, khóa DataStore rgbLighting): Khói màu (chạm → khói lan + sáng dưới kính), Cá koi (5 giống, texture tự vẽ thủ tục, uốn bằng drawBitmapMesh, bóng đổ, vây vẫy, lá sen), Gợn nước, Cực quang (4 màn màu), Đom đóm. Phím chuyển kính mờ trong suốt khi bật.
+- Code: ui/rgb/AmbientField.kt (mô phỏng thuần), AmbientLayer.kt (vẽ + vòng đời + nhịp Choreographer 30 FPS), KoiArt.kt; tích hợp IosKeyboardView, SettingsActivity. Chi tiết docs/systems/rgb-lighting.md.
+- Test: AmbientFieldTest, AmbientLayerTest (19 test). Toàn bộ 209: 0 lỗi, 1 skip. lintRelease 0 lỗi/21 cảnh báo.
+- APK outputs/LumaKeyboard-0.6.11-release.apk SHA256 ae02ca1fc3b5e5ac235f256425e1db228abab162e34d1cf9887d17336cd93f99, ký khóa release cũ (cert 5a190eaa…). Bản cuối đã cài OPPO và Redmi (install -r thành công, firstInstallTime giữ, Luma vẫn mặc định. Máy đang để kiểu Cá koi độ sáng 100% (user tự chọn).
+- Đo máy (work/qa-ambient.py, framestats cửa sổ InputMethod): rảnh 30.0 FPS mọi kiểu, khung p95 ≤15ms; gõ 18–23 phím/s max ≤14.7ms, janky 0–1. Ảnh + metrics.json: outputs/ambient-0.6.11/.
 
-## Chờ thử máy
-- User yêu cầu cài Redmi sau khi APK xong: install -r thành công trên 7e34b69b; xác minh version25/0.6.10/non-debug, firstInstallTime giữ 2026-12-05 11:21:56; Luma vẫn là IME mặc định. Chưa bật RGB/thử giao diện hoặc đo độ mượt/pin/nhiệt trên máy.
-- Khi user rảnh: thử RGB sáng/tối/dọc/ngang/preview, tắt mở, ẩn/hiện, tiết kiệm pin/giảm animation, profile typing/idle. Không gỡ app hoặc đổi bàn phím bảo mật OEM.
-- Test lifecycle có fixture windowVisibility riêng vì Robolectric API35 giữ GONE; production vẫn kiểm đủ attached/isShown/windowVisibility.
+- Lượt 2: đom đóm sáng rõ ở giao diện sáng, cực quang ngang liền mạch. Đã thử Redmi tối (5 kiểu) và ngang (khói/koi/cực quang): 30 FPS, gõ nhanh max ≤15.2ms. Ảnh dark-*/land-*/light2-* + metrics*.json trong outputs/ambient-0.6.11/. Máy đã khôi phục sáng/xoay tự động/Luma mặc định/Cá koi.
 
-## Bug/backlog cũ0.6.9
-- Vùng phím trống: đã sửa cache/invalidate nhưng chưa tái hiện lỗi gốc; chờ người báo xác nhận.
-- Vuốt Telex/cụm: JVM tốt hơn, cần thử tay và đo thời gian trên máy.
-- Edge/Chrome Telex thô/cuối từ và Edge đổi IME: chưa tái hiện đầy đủ, cần thông tin người báo.
+- Lượt 3: koi điềm tĩnh khi gõ (chỉ con gần nhất tránh nhẹ, hồi 3 s, gõ đều thì quen); tối ưu cực quang/hồ koi. OPPO PLG110: 30 FPS, gõ 25–28 phím/s max ≤15.4ms, janky ≤1. Ảnh oppo-* trong outputs/ambient-0.6.11/. OPPO đã trả về RGB "Sóng lan khi gõ".
 
-## Lưu ý
-- docs/systems/rgb-lighting.md ghi kiến trúc, thuật toán, nguồn QMK và giới hạn kiểm chứng.
-- JDK C:/Program Files/Eclipse Adoptium/jdk-17.0.20.101-hotspot; SDK C:/DevTools/android-sdk (local.properties đã sửa).
-- Build .\gradlew.bat :app:assembleRelease :app:testReleaseUnitTest :app:lintRelease; ký scripts/sign-personal-release.ps1. Giữ .signing, không tạo khóa mới/đưa vào Git.
-- work/qa-050.py có thể đọc XML cũ nếu uiautomator trả null root; phải kiểm stdout và độ mới trước khi dùng. Không dùng ảnh/XML cũ làm nghiệm thu.
-- docs/ROADMAP.md đã có thay đổi của user trước lượt này; đã giữ lại.
+## Chưa làm / giới hạn
+- Chưa đo pin/nhiệt, chưa thử tiết kiệm pin/giảm chuyển động trên máy thật (chỉ Robolectric).
+- gfxinfo "Total frames" của tiến trình đếm gấp đôi; dùng framestats theo cửa sổ.
+
+## Lưu ý cũ vẫn đúng
+- QA RGB viền máy thật chưa làm; bug backlog 0.6.9 (vùng phím trống, vuốt Telex, Edge) chờ thông tin.
+- JDK C:/Program Files/Eclipse Adoptium/jdk-17.0.20.101-hotspot; SDK C:/DevTools/android-sdk. Ký scripts/sign-personal-release.ps1; giữ .signing.
