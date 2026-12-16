@@ -49,3 +49,10 @@ Năm kiểu `RgbEffect` có `ambient=true` (Khói màu, Cá koi, Gợn nước, 
 - `AmbientLayer`: sprite ALPHA_8 tô màu theo paint (cộng màu ADD ở nền tối), không cấp phát mỗi khung. Nhịp `Choreographer.FrameCallback` canh vsync: 30 FPS (API 29+), 20 FPS khi không có cache phần cứng. Chỉ chạy khi attached + shown + window VISIBLE; tiết kiệm pin hoặc tắt animation → hình tĩnh, bỏ phản hồi chạm. Ô mật khẩu/không học: không phản hồi chạm.
 - `KoiArt`: mỗi giống koi được vẽ thủ tục một lần thành texture (thân thon, đổ bóng hình trụ, vảy mờ, mảng màu viền mềm, mắt có điểm sáng, râu, vây lưng, đuôi có tia), mỗi khung uốn bằng `drawBitmapMesh` 16 cột; bóng đáy hồ dùng cùng mesh + ColorFilter; vây ngực/bụng là sprite riêng. Không tài sản ngoài; ảnh tham khảo user gửi chỉ dùng để quan sát tỷ lệ.
 - Kiểm chứng: AmbientFieldTest/AmbientLayerTest; máy Redmi xem STATUS và outputs/ambient-0.6.11/metrics.json.
+
+## Thêm 4 nền (0.6.12, 2026-12-16)
+- SAKURA, SNOW, STARS, BUBBLES dùng chung pool hạt `part*` (PARTS=72; mỗi cảnh dùng `partCount`), `partDepth` cho thị sai.
+- Hoa anh đào: Path cánh có khía, lật 3D bằng scale theo cos góc lật, mặt sau hồng đậm hơn; chạm → đẩy hướng tâm + xoay nhanh, tắt dần.
+- Tuyết: bông xa 1 chấm, bông gần thêm quầng; nền xanh lạnh để thấy cả giao diện sáng; chạm → xoáy tiếp tuyến.
+- Bầu trời sao: nền đêm ở cả hai giao diện, tinh vân + dải ngân hà, sao sáng có chữ thập; sao băng 6 slot, tự xuất hiện 3.5–8.5 s, chạm bắn thêm.
+- Bong bóng: viền ngũ sắc theo `tint`, đốm sáng phản chiếu; chạm làm vỡ (vòng + giọt, 10 slot) và thổi 2 bóng nhỏ.

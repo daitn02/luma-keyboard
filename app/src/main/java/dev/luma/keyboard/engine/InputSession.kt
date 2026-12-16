@@ -53,6 +53,8 @@ class InputSession(private val port: EditorPort) {
     private var directBlocked=false
     /** True while the current word lives in the editor as plain committed text instead of a composing region. */
     val directWord get()=direct
+    /** Flags only, for `dumpsys` diagnostics (no text). */
+    val diagnostics get()="directWrite=$directWrite directBlocked=$directBlocked mayReopen=$mayReopen punctuationSpace=$punctuationSpace undo=${correctionUndo!=null} external=${externalWord.isNotEmpty()} shifted=$shifted caps=$capsLock"
     var compositionText = ""
         private set
 

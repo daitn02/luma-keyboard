@@ -7,6 +7,7 @@ import org.junit.Assert.*
 import org.junit.Test
 import kotlin.math.hypot
 import kotlin.math.max
+import kotlin.math.abs
 
 class AmbientFieldTest {
     private fun field(effect: RgbEffect,speed: Int=3)=AmbientField().apply {resize(1080f,450f);configure(effect,speed)}
@@ -19,7 +20,8 @@ class AmbientFieldTest {
         }
         f.configure(null,3);assertNull(f.effect)
         f.touch(1f,.5f);assertEquals("Disabled scene must ignore touches",0,f.activeTouches)
-        assertEquals(setOf(RgbEffect.SMOKE,RgbEffect.KOI,RgbEffect.WATER,RgbEffect.AURORA,RgbEffect.FIREFLIES),RgbEffect.entries.filter {it.ambient}.toSet())
+        assertEquals(setOf(RgbEffect.SMOKE,RgbEffect.KOI,RgbEffect.WATER,RgbEffect.AURORA,RgbEffect.FIREFLIES,
+            RgbEffect.SAKURA,RgbEffect.SNOW,RgbEffect.STARS,RgbEffect.BUBBLES),RgbEffect.entries.filter {it.ambient}.toSet())
     }
     @Test fun touchSpawnsSmokeAtThePressThatSpreadsAndFades() {
         val f=field(RgbEffect.SMOKE)
@@ -122,5 +124,65 @@ class AmbientFieldTest {
         val f=field(RgbEffect.FIREFLIES);val aspect=f.aspect;val x=f.flyX[3]
         f.resize(0f,100f);f.resize(Float.NaN,1f);assertEquals(aspect,f.aspect,0f)
         f.resize(2160f,450f);assertEquals(x*f.aspect/aspect,f.flyX[3],1e-4f)
+    }
+    @Test fun petalsAndSnowKeepFallingAndStayOnTheBoard() {
+        for(effect in listOf(RgbEffect.SAKURA,RgbEffect.SNOW)) {
+            val f=field(effect);val n=f.partCount
+            assertTrue(n in 1..AmbientField.PARTS)
+            val startY=(0 until n).map {f.partY[it]}
+            repeat(20){f.step(.05f)}
+            val fell=(0 until n).count {f.partY[it]>startY[it] || f.partY[it]<.0f}
+            assertTrue("$effect: most particles fall ($fell/$n)",fell>n*.8f)
+            repeat(2000){f.step(.05f)}
+            for(i in 0 until n) {
+                assertTrue("$effect x in range",f.partX[i] in -.1f..f.aspect+.1f)
+                assertTrue("$effect y in range",f.partY[i] in -.3f..1.1f)
+                assertTrue(f.partX[i].isFinite() && f.partY[i].isFinite())
+            }
+        }
+    }
+    @Test fun aGustPushesNearbyPetalsAwayAndSettles() {
+        val f=field(RgbEffect.SAKURA);repeat(10){f.step(.033f)}
+        val near=(0 until f.partCount).minByOrNull {hypot(f.partX[it]-1f,f.partY[it]-.5f)}!!
+        val far=(0 until f.partCount).maxByOrNull {hypot(f.partX[it]-1f,f.partY[it]-.5f)}!!
+        f.touch(1f,.5f)
+        assertTrue("Near petal gets a push",hypot(f.partVX[near],f.partVY[near])>0f || hypot(f.partX[near]-1f,f.partY[near]-.5f)>=.38f)
+        assertEquals("Far petal untouched",0f,f.partVX[far],1e-6f)
+        repeat(100){f.step(.033f)}
+        assertTrue("Gust decays",(0 until f.partCount).all {abs(f.partVX[it])<.01f})
+    }
+    @Test fun snowSwirlsAroundTheFinger() {
+        val f=field(RgbEffect.SNOW)
+        val near=(0 until f.partCount).filter {hypot(f.partX[it]-1.1f,f.partY[it]-.5f)<.25f}
+        f.touch(1.1f,.5f)
+        near.forEach {assertTrue(hypot(f.partVX[it],f.partVY[it])>0f)}
+    }
+    @Test fun touchLaunchesAShootingStarAndTheSkyMakesItsOwn() {
+        val f=field(RgbEffect.STARS)
+        f.touch(1f,.3f);assertEquals(1,f.activeStreaks)
+        val i=(0 until AmbientField.STREAKS).first {f.streakAge[it]<AmbientField.STREAK_LIFE}
+        repeat(10){f.step(.033f)}
+        assertTrue("Streak flies down",f.streakY[i]>.3f)
+        repeat(60){f.step(.033f)}
+        assertEquals("Streak burns out",AmbientField.STREAK_LIFE,f.streakAge[i],1e-6f)
+        // Rapid typing never exceeds the streak pool.
+        repeat(40){f.touch(1f,.3f)};assertTrue(f.activeStreaks<=AmbientField.STREAKS)
+        val sky=field(RgbEffect.STARS);var seen=false
+        repeat(400){sky.step(.05f);if(sky.activeStreaks>0)seen=true}
+        assertTrue("Ambient shooting stars appear on their own",seen)
+    }
+    @Test fun bubblesRiseAndPopUnderTheFinger() {
+        val f=field(RgbEffect.BUBBLES)
+        val y0=(0 until f.partCount).map {f.partY[it]}
+        repeat(10){f.step(.05f)}
+        assertTrue("Bubbles rise",(0 until f.partCount).count {f.partY[it]<y0[it]}>f.partCount*.8f)
+        val b=0;val bx=f.partX[b];val by=f.partY[b]
+        f.touch(bx,by)
+        assertTrue("Bubble under the finger pops",f.activePops>=1)
+        assertTrue("Popped bubble respawns away from the finger",hypot(f.partX[b]-bx,f.partY[b]-by)>.05f || f.partSize[b]<.035f)
+        repeat(30){f.step(.05f)}
+        assertEquals("Pop fades",0,f.activePops)
+        repeat(3000){f.step(.05f)}
+        for(i in 0 until f.partCount)assertTrue(f.partY[i] in -.2f..1.4f && f.partX[i].isFinite())
     }
 }

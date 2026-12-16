@@ -19,6 +19,16 @@ internal class AmbientField(private val seed: Int=7) {
         const val FISH=5
         const val SPINE=10
         const val FLIES=26
+        /** Shared particle pool for petals, snowflakes, stars and bubbles (each scene uses its own count). */
+        const val PARTS=72
+        const val PETALS=30
+        const val FLAKES=68
+        const val STARS=70
+        const val BUBBLES=22
+        const val STREAKS=6
+        const val STREAK_LIFE=1.1f
+        const val POPS=10
+        const val POP_LIFE=.55f
         /** Larger frame gaps (app switch, GC pause) are treated as one ordinary frame so nothing teleports. */
         const val MAX_STEP=.1f
     }
@@ -56,6 +66,22 @@ internal class AmbientField(private val seed: Int=7) {
     val flyPhase=FloatArray(FLIES);val flyRate=FloatArray(FLIES);val flyEnergy=FloatArray(FLIES);val flyHue=FloatArray(FLIES)
     private var rainTimer=0f
 
+    // Petals / snow / stars / bubbles: one pool, meaning depends on the scene. [partDepth] 0.35..1 is parallax.
+    val partX=FloatArray(PARTS);val partY=FloatArray(PARTS);val partVX=FloatArray(PARTS);val partVY=FloatArray(PARTS)
+    val partSize=FloatArray(PARTS);val partPhase=FloatArray(PARTS);val partRate=FloatArray(PARTS);val partDepth=FloatArray(PARTS)
+    val partHue=FloatArray(PARTS);val partSpin=FloatArray(PARTS)
+    /** Particles the current scene uses. */
+    val partCount get()=when(effect){RgbEffect.SAKURA->PETALS;RgbEffect.SNOW->FLAKES;RgbEffect.STARS->STARS;RgbEffect.BUBBLES->BUBBLES;else->0}
+    // Shooting stars.
+    val streakX=FloatArray(STREAKS);val streakY=FloatArray(STREAKS);val streakVX=FloatArray(STREAKS);val streakVY=FloatArray(STREAKS)
+    val streakAge=FloatArray(STREAKS){STREAK_LIFE}
+    private var nextStreak=0;private var streakTimer=0f
+    val activeStreaks get()=streakAge.count {it<STREAK_LIFE}
+    // Bubble pops.
+    val popX=FloatArray(POPS);val popY=FloatArray(POPS);val popR=FloatArray(POPS);val popAge=FloatArray(POPS){POP_LIFE};val popHue=FloatArray(POPS)
+    private var nextPop=0
+    val activePops get()=popAge.count {it<POP_LIFE}
+
     fun configure(effect: RgbEffect?,speed: Int) {
         speedScale=.45f+.2f*speed.coerceIn(1,5)
         val ambient=effect?.takeIf {it.ambient}
@@ -68,6 +94,7 @@ internal class AmbientField(private val seed: Int=7) {
         val scale=next/aspect;aspect=next
         for(i in 0 until PUFFS)puffX[i]*=scale
         for(i in 0 until FLIES)flyX[i]*=scale
+        for(i in 0 until PARTS)partX[i]*=scale
         for(f in 0 until FISH)for(s in 0 until SPINE)spineX[f][s]*=scale
         clearTouches()
     }
@@ -88,13 +115,15 @@ internal class AmbientField(private val seed: Int=7) {
             val seg=fishLength[f]/(SPINE-1)
             for(s in 0 until SPINE){spineX[f][s]=hx-cos(fishHeading[f])*seg*s;spineY[f][s]=hy-sin(fishHeading[f])*seg*s}
         }
+        streakTimer=2f
+        for(i in 0 until PARTS)spawnPart(i,random.nextFloat()*aspect,random.nextFloat()*1.1f-.05f)
         for(i in 0 until FLIES) {
             flyX[i]=random.nextFloat()*aspect;flyY[i]=random.nextFloat();flyVX[i]=0f;flyVY[i]=0f
             flyPhase[i]=random.nextFloat()*6.283f;flyRate[i]=.6f+random.nextFloat()*.9f;flyEnergy[i]=0f;flyHue[i]=random.nextFloat()
         }
     }
     fun clearTouches() {
-        touchAge.fill(TOUCH_LIFE);burstAge.fill(BURST_LIFE);flyEnergy.fill(0f);fishBoost.fill(0f);fishCalm.fill(0f);koiStir=0f;nextTouch=0;nextBurst=0
+        touchAge.fill(TOUCH_LIFE);burstAge.fill(BURST_LIFE);streakAge.fill(STREAK_LIFE);popAge.fill(POP_LIFE);nextStreak=0;nextPop=0;flyEnergy.fill(0f);fishBoost.fill(0f);fishCalm.fill(0f);koiStir=0f;nextTouch=0;nextBurst=0
     }
     /** A key-down at world coordinates (height units). Non-finite input is ignored. */
     fun touch(x: Float,y: Float) {
@@ -135,7 +164,54 @@ internal class AmbientField(private val seed: Int=7) {
                 val dx=flyX[i]-px;val dy=flyY[i]-py;val d=hypot(dx,dy)
                 if(d<.45f){flyEnergy[i]=1f;if(d>1e-4f){flyVX[i]+=dx/d*.35f;flyVY[i]+=dy/d*.35f}}
             }
+            RgbEffect.SAKURA->{
+                // A soft gust: nearby petals tumble away from the finger and spin faster, then settle back to falling.
+                for(i in 0 until PETALS) {
+                    val dx=partX[i]-px;val dy=partY[i]-py;val d=hypot(dx,dy)
+                    if(d<.38f && d>1e-4f){val push=.42f*(1f-d/.38f);partVX[i]+=dx/d*push;partVY[i]+=dy/d*push-.12f*(1f-d/.38f);partSpin[i]+=2.5f*(1f-d/.38f)}
+                }
+            }
+            RgbEffect.SNOW->for(i in 0 until FLAKES) {
+                val dx=partX[i]-px;val dy=partY[i]-py;val d=hypot(dx,dy)
+                // Swirl: push out plus a tangential twist, stronger for near (large) flakes.
+                if(d<.3f && d>1e-4f){val k=(1f-d/.3f)*.3f*partDepth[i];partVX[i]+=(dx-dy*.8f)/d*k;partVY[i]+=(dy+dx*.8f)/d*k}
+            }
+            RgbEffect.STARS->{
+                val angle=(if(random.nextBoolean())PI.toFloat()*.2f else PI.toFloat()*.8f)+(random.nextFloat()-.5f)*.4f
+                launchStreak(px,py,angle,1.1f+random.nextFloat()*.4f)
+            }
+            RgbEffect.BUBBLES->{
+                // Pop every bubble under the finger, then blow two small new ones from the press.
+                for(i in 0 until BUBBLES)if(hypot(partX[i]-px,partY[i]-py)<partSize[i]+.06f){pop(i);spawnPart(i,random.nextFloat()*aspect,1f+partSize[i]+random.nextFloat()*.3f)}
+                repeat(2) {
+                    var top=0;for(i in 1 until BUBBLES)if(partY[i]<partY[top])top=i
+                    spawnPart(top,px+(random.nextFloat()-.5f)*.08f,py)
+                    partSize[top]=.016f+random.nextFloat()*.016f;partVY[top]=-.12f;partVX[top]=(random.nextFloat()-.5f)*.12f
+                }
+            }
             else->Unit
+        }
+    }
+    private fun launchStreak(x: Float,y: Float,angle: Float,speed: Float) {
+        val i=nextStreak;nextStreak=(nextStreak+1)%STREAKS
+        streakX[i]=x;streakY[i]=y;streakVX[i]=cos(angle)*speed;streakVY[i]=sin(angle)*speed;streakAge[i]=0f
+    }
+    private fun pop(i: Int) {
+        val k=nextPop;nextPop=(nextPop+1)%POPS
+        popX[k]=partX[i];popY[k]=partY[i];popR[k]=partSize[i];popAge[k]=0f;popHue[k]=partHue[i]
+    }
+    /** (Re)creates particle [i] for the current scene at x,y. */
+    private fun spawnPart(i: Int,x: Float,y: Float) {
+        partX[i]=x;partY[i]=y;partVX[i]=0f;partVY[i]=0f
+        partPhase[i]=random.nextFloat()*6.283f;partRate[i]=.6f+random.nextFloat()*.9f;partHue[i]=random.nextFloat()
+        partDepth[i]=.35f+.65f*random.nextFloat()
+        partSpin[i]=0f
+        partSize[i]=when(effect) {
+            RgbEffect.SAKURA->(.026f+.022f*random.nextFloat())*(.55f+.45f*partDepth[i])
+            RgbEffect.SNOW->.005f+.017f*partDepth[i]*partDepth[i]
+            RgbEffect.STARS->.003f+.008f*random.nextFloat().pow(3)
+            RgbEffect.BUBBLES->.03f+.06f*random.nextFloat()
+            else->.02f
         }
     }
     private fun addTouch(x: Float,y: Float,user: Boolean) {
@@ -154,6 +230,10 @@ internal class AmbientField(private val seed: Int=7) {
             RgbEffect.SMOKE->stepSmoke(dt,real)
             RgbEffect.KOI->stepKoi(dt,real)
             RgbEffect.FIREFLIES->stepFlies(dt,real)
+            RgbEffect.SAKURA->stepPetals(dt,real)
+            RgbEffect.SNOW->stepSnow(dt,real)
+            RgbEffect.STARS->stepStars(dt,real)
+            RgbEffect.BUBBLES->stepBubbles(dt,real)
             RgbEffect.WATER->{
                 rainTimer-=dt
                 if(rainTimer<=0f){rainTimer=.9f+random.nextFloat()*1.4f;addTouch(random.nextFloat()*aspect,random.nextFloat(),false)}
@@ -225,6 +305,62 @@ internal class AmbientField(private val seed: Int=7) {
             flyEnergy[i]=max(0f,flyEnergy[i]-real*.7f)
         }
     }
+    private fun stepPetals(dt: Float,real: Float) {
+        val drag=exp(-1.4f*real);val wind=.035f+.025f*sin(time*.23f)
+        for(i in 0 until PETALS) {
+            val d=partDepth[i]
+            partVX[i]*=drag;partVY[i]*=drag;partSpin[i]*=exp(-.8f*real)
+            partPhase[i]+=dt*partRate[i]*(1.6f+partSpin[i])
+            // Fall with a side-to-side flutter; nearer petals fall faster (parallax).
+            partX[i]+=(wind+.05f*cos(partPhase[i]*.7f))*d*dt+partVX[i]*real
+            partY[i]+=(.05f+.06f*d)*dt+partVY[i]*real
+            wrapFalling(i,.08f)
+        }
+    }
+    private fun stepSnow(dt: Float,real: Float) {
+        val drag=exp(-1.5f*real);val wind=.02f*sin(time*.17f)
+        for(i in 0 until FLAKES) {
+            val d=partDepth[i]
+            partVX[i]*=drag;partVY[i]*=drag
+            partPhase[i]+=dt*partRate[i]
+            partX[i]+=(wind+.018f*sin(partPhase[i]*1.3f))*d*dt+partVX[i]*real
+            partY[i]+=(.025f+.065f*d)*dt+partVY[i]*real
+            wrapFalling(i,.03f)
+        }
+    }
+    private fun wrapFalling(i: Int,pad: Float) {
+        if(partY[i]>1f+pad){partY[i]=-pad;partX[i]=random.nextFloat()*aspect;partVX[i]=0f;partVY[i]=0f}
+        else if(partY[i]< -pad*3f)partY[i]=-pad*3f
+        if(partX[i]>aspect+pad)partX[i]=-pad else if(partX[i]< -pad)partX[i]=aspect+pad
+    }
+    private fun stepStars(dt: Float,real: Float) {
+        // The sky turns very slowly; near stars drift a little faster.
+        for(i in 0 until STARS) {
+            partPhase[i]+=dt*partRate[i]*2f
+            partX[i]-=.006f*partDepth[i]*dt
+            if(partX[i]< -.02f)partX[i]=aspect+.02f
+        }
+        streakTimer-=dt
+        if(streakTimer<=0f){streakTimer=3.5f+random.nextFloat()*5f
+            launchStreak(random.nextFloat()*aspect,random.nextFloat()*.35f,PI.toFloat()*(.15f+random.nextFloat()*.12f)+(if(random.nextBoolean())0f else PI.toFloat()*.55f),.9f+random.nextFloat()*.4f)}
+        for(i in 0 until STREAKS)if(streakAge[i]<STREAK_LIFE) {
+            streakX[i]+=streakVX[i]*real;streakY[i]+=streakVY[i]*real;streakAge[i]=min(STREAK_LIFE,streakAge[i]+real)
+        }
+    }
+    private fun stepBubbles(dt: Float,real: Float) {
+        val drag=exp(-1.2f*real)
+        for(i in 0 until BUBBLES) {
+            val r=partSize[i]
+            partVX[i]*=drag;partVY[i]*=drag
+            partPhase[i]+=dt*partRate[i]*2.2f
+            // Bigger bubbles rise faster and wobble less.
+            partX[i]+=(.03f*sin(partPhase[i])*(1.2f-r*8f))*dt+partVX[i]*real
+            partY[i]-=(.04f+r*1.1f)*dt-partVY[i]*real
+            if(partY[i]< -r-.02f){spawnPart(i,random.nextFloat()*aspect,1f+r+random.nextFloat()*.2f)}
+            if(partX[i]>aspect+r)partX[i]=-r else if(partX[i]< -r)partX[i]=aspect+r
+        }
+        for(i in 0 until POPS)if(popAge[i]<POP_LIFE)popAge[i]=min(POP_LIFE,popAge[i]+real)
+    }
     /** Brightness of a firefly 0..1: slow blink plus touch flare. */
     fun flyGlow(i: Int)=(.25f+.75f*((sin(time*flyRate[i]*2.2f+flyPhase[i])+1f)*.5f).pow(3)).coerceAtMost(1f).let {max(it,flyEnergy[i])}
     /** Sum of recent touch glow along x, used by the aurora surge. */
@@ -234,7 +370,7 @@ internal class AmbientField(private val seed: Int=7) {
         return min(s,1.5f)
     }
     /** Any touch/burst transient still visible: lets the static (reduced-motion) mode skip work. */
-    fun hasTransients()=activeTouches>0 || activeBursts>0
+    fun hasTransients()=activeTouches>0 || activeBursts>0 || activeStreaks>0 || activePops>0
     private fun angleDelta(from: Float,to: Float): Float {var d=(to-from)%(2f*PI.toFloat());if(d>PI)d-=2f*PI.toFloat();if(d< -PI)d+=2f*PI.toFloat();return d}
 }
 internal const val BURST_LIFE=1.6f

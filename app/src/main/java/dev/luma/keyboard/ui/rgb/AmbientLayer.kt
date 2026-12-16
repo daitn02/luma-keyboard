@@ -111,6 +111,10 @@ internal class AmbientLayer(private val view: View) {
             RgbEffect.WATER->drawWater(canvas)
             RgbEffect.AURORA->drawAurora(canvas,width)
             RgbEffect.FIREFLIES->drawFireflies(canvas)
+            RgbEffect.SAKURA->drawSakura(canvas)
+            RgbEffect.SNOW->drawSnow(canvas)
+            RgbEffect.STARS->drawStars(canvas)
+            RgbEffect.BUBBLES->drawBubbles(canvas)
             else->Unit
         }
         canvas.restore()
@@ -218,6 +222,156 @@ internal class AmbientLayer(private val view: View) {
         }
     }
 
+    // ---- petals, snow, night sky, bubbles ----
+    /** Unit cherry petal (length 1 along y, notched tip at -y); scaled/rotated per petal, never rebuilt. */
+    private val petal=Path().apply {
+        moveTo(0f,.5f);cubicTo(-.5f,.28f,-.44f,-.36f,-.13f,-.5f);lineTo(0f,-.36f);lineTo(.13f,-.5f);cubicTo(.44f,-.36f,.5f,.28f,0f,.5f);close()
+    }
+    private val vein=Path().apply {moveTo(0f,.44f);lineTo(0f,-.12f)}
+    /** Dark front, dark back, light front, light back. Built once, on first use. */
+    private val petalArt: Array<Bitmap> by lazy {Array(4) {k -> petalBitmap(dark=k<2,back=k%2==1)}}
+    private fun petalBitmap(dark: Boolean,back: Boolean): Bitmap {
+        val bitmap=Bitmap.createBitmap(PETAL_PX,PETAL_PX,Bitmap.Config.ARGB_8888);val c=Canvas(bitmap)
+        c.translate(PETAL_PX/2f,PETAL_PX/2f);c.scale(PETAL_PX*.96f,PETAL_PX*.96f)
+        val body=Paint(Paint.ANTI_ALIAS_FLAG)
+        val sat=(if(dark).34f else .46f)+(if(back).12f else 0f)
+        // Deeper pink at the base fading to near white at the notched tip, like a real cherry petal.
+        body.shader=LinearGradient(0f,.5f,0f,-.5f,color(.955f,min(1f,sat+.2f),if(back).92f else 1f,1f),color(.96f,sat*.45f,1f,1f),Shader.TileMode.CLAMP)
+        c.drawPath(petal,body)
+        val line=Paint(Paint.ANTI_ALIAS_FLAG).apply {style=Paint.Style.STROKE;strokeCap=Paint.Cap.ROUND}
+        line.strokeWidth=.05f;line.color=color(.96f,.55f,if(dark).9f else .8f,.55f);c.drawPath(vein,line)
+        if(!dark){line.strokeWidth=.035f;line.color=color(.96f,.6f,.78f,.45f);c.drawPath(petal,line)}
+        return bitmap
+    }
+    private fun drawSakura(canvas: Canvas) {
+        val f=field;val t=f.time
+        canvas.drawColor(if(dark)Color.argb((90*level).roundToInt(),70,22,52) else Color.argb((70*level).roundToInt(),255,214,228))
+        // Soft blossom light drifting behind the petals.
+        for(i in 0 until 4) {
+            val x=(.15f+i*.27f)*f.aspect+sin(t*.12f+i*1.9f)*.15f;val y=.3f+.4f*((i*.53f)%1f)+cos(t*.1f+i)*.1f
+            blob(canvas,x,y,.55f,.42f,color(.93f+i*.015f,if(dark).55f else .35f,1f,(if(dark).13f else .22f)*level))
+        }
+        spritePaint.xfermode=null
+        for(i in 0 until AmbientField.PETALS) {
+            val d=f.partDepth[i];val size=f.partSize[i]*h*1.9f
+            // Tumbling: the petal turns in 3D, so its apparent width follows cos of the flip angle and the
+            // underside (back) shows a slightly deeper pink. Pre-rendered petal bitmaps: a textured quad per petal
+            // instead of re-rasterising a path at a new scale every frame.
+            val flip=cos(f.partPhase[i]*1.3f);val width=max(.18f,abs(flip))
+            val angle=(f.partPhase[i]*38f+i*47f)%360f
+            val art=petalArt[(if(dark)0 else 2)+(if(flip<0f)1 else 0)]
+            spritePaint.color=Color.WHITE;spritePaint.alpha=(255*(.55f+.45f*d)*(.5f+.5f*level)).roundToInt()
+            canvas.save();canvas.translate(f.partX[i]*h,f.partY[i]*h);canvas.rotate(angle);canvas.scale(size*width/PETAL_PX,size/PETAL_PX)
+            canvas.drawBitmap(art,-PETAL_PX/2f,-PETAL_PX/2f,spritePaint)
+            canvas.restore()
+        }
+        spritePaint.alpha=255
+        spritePaint.xfermode=if(dark)add else null
+        for(i in 0 until AmbientField.MAX_TOUCHES) {
+            val age=f.touchAge[i];if(age>=AmbientField.TOUCH_LIFE)continue
+            val k=age/AmbientField.TOUCH_LIFE
+            blob(canvas,f.touchX[i],f.touchY[i],.07f+.26f*k,.07f+.26f*k,color(.95f,.45f,1f,(if(dark).4f else .5f)*(1f-k)*(1f-k)*level))
+        }
+    }
+    private fun drawSnow(canvas: Canvas) {
+        val f=field;val t=f.time
+        // Cold night (dark) or a pale winter sky (light) so white flakes always read.
+        canvas.drawColor(if(dark)Color.argb((120*level).roundToInt(),10,24,52) else Color.argb((165*level).roundToInt(),70,104,160))
+        for(i in 0 until 3)blob(canvas,(.2f+i*.32f)*f.aspect+sin(t*.08f+i)*.1f,.85f,.7f,.35f,color(.58f,.25f,1f,(if(dark).1f else .18f)*level))
+        for(i in 0 until AmbientField.FLAKES) {
+            val d=f.partDepth[i];val r=f.partSize[i]
+            val a=(.35f+.65f*d)*(.55f+.45f*level)
+            // Far flakes: a single soft dot; near flakes: glow plus a bright core (fake depth of field).
+            if(d>.6f)blob(canvas,f.partX[i],f.partY[i],r*2.8f,r*2.8f,color(.58f,.12f,1f,a*.4f))
+            blob(canvas,f.partX[i],f.partY[i],r*1.3f,r*1.3f,color(.58f,.04f,1f,min(1f,a*1.15f)))
+        }
+        for(i in 0 until AmbientField.MAX_TOUCHES) {
+            val age=f.touchAge[i];if(age>=AmbientField.TOUCH_LIFE)continue
+            val k=age/AmbientField.TOUCH_LIFE
+            blob(canvas,f.touchX[i],f.touchY[i],.08f+.22f*k,.08f+.22f*k,color(.56f,.2f,1f,.35f*(1f-k)*(1f-k)*level))
+        }
+    }
+    private fun drawStars(canvas: Canvas) {
+        val f=field;val t=f.time
+        // A night sky in both themes (stars need darkness), lighter on the light theme so the board stays airy.
+        canvas.drawColor(if(dark)Color.argb((175*level).roundToInt(),6,8,30) else Color.argb((185*level).roundToInt(),24,32,78))
+        spritePaint.xfermode=add
+        // Nebula and a faint milky band across the sky.
+        blob(canvas,f.aspect*.25f+sin(t*.03f)*.1f,.35f,.6f,.4f,color(.75f,.7f,.8f,.2f*level))
+        blob(canvas,f.aspect*.72f+cos(t*.025f)*.1f,.6f,.7f,.45f,color(.58f,.75f,.8f,.18f*level))
+        blob(canvas,f.aspect*.5f,.15f,.5f,.3f,color(.88f,.6f,.7f,.12f*level))
+        for(i in 0 until 5){val u=i/4f;blob(canvas,u*f.aspect,.85f-u*.7f+sin(i*1.7f)*.05f,.42f,.15f,color(.62f,.2f,1f,.08f*level))}
+        for(i in 0 until AmbientField.STARS) {
+            val r=f.partSize[i];val tw=.45f+.55f*((sin(f.partPhase[i])+1f)*.5f).pow(2)
+            val hue=if(f.partHue[i]<.6f).6f else if(f.partHue[i]<.85f).12f else .0f
+            val sat=if(f.partHue[i]<.6f).08f else .3f
+            val a=tw*(.5f+.5f*level)
+            if(r>.0045f)blob(canvas,f.partX[i],f.partY[i],r*3f,r*3f,color(hue,sat+.2f,1f,a*.35f))
+            blob(canvas,f.partX[i],f.partY[i],r,r,color(hue,sat,1f,a))
+            if(r>.0075f) {
+                // Brightest stars get a small diffraction cross.
+                stroke.xfermode=add;stroke.strokeWidth=h*.0025f;stroke.color=color(hue,sat,1f,a*.55f)
+                val x=f.partX[i]*h;val y=f.partY[i]*h;val l=r*h*(4f+3f*tw)
+                canvas.drawLine(x-l,y,x+l,y,stroke);canvas.drawLine(x,y-l,x,y+l,stroke)
+            }
+        }
+        stroke.xfermode=add
+        for(i in 0 until AmbientField.STREAKS) {
+            val age=f.streakAge[i];if(age>=AmbientField.STREAK_LIFE)continue
+            val k=age/AmbientField.STREAK_LIFE;val fade=sin(k*PI.toFloat()).coerceAtLeast(0f)
+            val x=f.streakX[i];val y=f.streakY[i];val vx=f.streakVX[i];val vy=f.streakVY[i]
+            // Tail as a few fading segments behind the head, then a bright head.
+            for(s in 0 until 6) {
+                val a0=s*.045f;val a1=(s+1)*.045f
+                stroke.strokeWidth=h*(.009f-s*.0012f);stroke.color=color(.6f,.25f,1f,fade*(.9f-s*.14f)*(.5f+.5f*level))
+                canvas.drawLine((x-vx*a0)*h,(y-vy*a0)*h,(x-vx*a1)*h,(y-vy*a1)*h,stroke)
+            }
+            blob(canvas,x,y,.035f,.035f,color(.58f,.2f,1f,fade*level))
+        }
+        stroke.xfermode=null
+        for(i in 0 until AmbientField.MAX_TOUCHES) {
+            val age=f.touchAge[i];if(age>=AmbientField.TOUCH_LIFE)continue
+            val k=age/AmbientField.TOUCH_LIFE
+            blob(canvas,f.touchX[i],f.touchY[i],.05f+.2f*k,.05f+.2f*k,color(.6f,.3f,1f,.45f*(1f-k)*(1f-k)*level))
+        }
+        spritePaint.xfermode=if(dark)add else null
+    }
+    private fun drawBubbles(canvas: Canvas) {
+        val f=field;val t=f.time
+        canvas.drawColor(if(dark)Color.argb((110*level).roundToInt(),6,38,66) else Color.argb((80*level).roundToInt(),140,200,232))
+        for(i in 0 until 3)blob(canvas,(.15f+i*.35f)*f.aspect+sin(t*.1f+i*2f)*.15f,.1f,.45f,.35f,color(.53f,.3f,1f,(if(dark).12f else .22f)*level))
+        stroke.xfermode=null
+        for(i in 0 until AmbientField.BUBBLES) {
+            val r=f.partSize[i];val x=f.partX[i]*h;val y=f.partY[i]*h;val rp=r*h
+            // Thin-film iridescence: the rim hue shifts around the bubble and over time.
+            val hue=tint(f.partHue[i]+t*.04f,.08f)
+            val a=.5f+.5f*level
+            blob(canvas,f.partX[i],f.partY[i],r*1.05f,r*1.05f,color(hue,.35f,1f,(if(dark).12f else .18f)*a))
+            stroke.strokeWidth=max(1.5f,rp*.09f)
+            stroke.color=color(hue,if(dark).45f else .75f,if(dark)1f else .7f,(if(dark).7f else .85f)*a)
+            canvas.drawCircle(x,y,rp,stroke)
+            stroke.strokeWidth=max(1f,rp*.06f);stroke.color=color(hue+.3f,.5f,1f,.45f*a)
+            canvas.drawArc(x-rp*.86f,y-rp*.86f,x+rp*.86f,y+rp*.86f,20f,110f,false,stroke)
+            // Specular window highlight.
+            blob(canvas,f.partX[i]-r*.38f,f.partY[i]-r*.4f,r*.28f,r*.2f,Color.argb((235*a).roundToInt(),255,255,255))
+        }
+        for(i in 0 until AmbientField.POPS) {
+            val age=f.popAge[i];if(age>=AmbientField.POP_LIFE)continue
+            val k=age/AmbientField.POP_LIFE;val fade=(1f-k)*(1f-k)
+            val r=f.popR[i]*(1f+1.4f*k);val x=f.popX[i]*h;val y=f.popY[i]*h
+            stroke.strokeWidth=max(1f,f.popR[i]*h*.08f*(1f-k));stroke.color=color(tint(f.popHue[i],.08f),.4f,1f,.8f*fade*level)
+            canvas.drawCircle(x,y,r*h,stroke)
+            // Spray of droplets.
+            fill.color=color(tint(f.popHue[i],.08f),.3f,1f,.85f*fade*level)
+            for(d in 0 until 8){val a=d*.785f+f.popHue[i]*3f;val rr=r*h*(1.15f+.25f*(d%2));canvas.drawCircle(x+cos(a)*rr,y+sin(a)*rr,max(1.5f,f.popR[i]*h*.08f),fill)}
+        }
+        for(i in 0 until AmbientField.MAX_TOUCHES) {
+            val age=f.touchAge[i];if(age>=AmbientField.TOUCH_LIFE)continue
+            val k=age/AmbientField.TOUCH_LIFE
+            blob(canvas,f.touchX[i],f.touchY[i],.05f+.18f*k,.05f+.18f*k,color(tint(.5f+f.touchX[i]*.1f),.35f,1f,.35f*(1f-k)*(1f-k)*level))
+        }
+    }
+
     // ---- koi ----
     private val koi=KoiArt()
     private fun drawKoi(canvas: Canvas) {
@@ -268,6 +422,7 @@ internal class AmbientLayer(private val view: View) {
     }
     private companion object {
         val AURORA_HUES=floatArrayOf(.36f,.48f,.6f,.88f)
+        const val PETAL_PX=64
         fun softSprite(size: Int): Bitmap {
             // Gaussian-like falloff as a radial gradient into an ALPHA_8 mask; tinted at draw time by the paint colour.
             val bitmap=Bitmap.createBitmap(size,size,Bitmap.Config.ALPHA_8);val c=size/2f

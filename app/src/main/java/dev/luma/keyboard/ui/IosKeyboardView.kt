@@ -675,6 +675,8 @@ class IosKeyboardView(context: Context) : View(context) {
     // English words that are not Vietnamese syllables keep their keys ("fire", not "fiẻ"); the raw keys are searched too.
     private val searchText get() = query.split(' ').joinToString(" ") { raw -> dev.luma.keyboard.engine.VietnameseComposer.render(raw,preferences.language).takeIf { it==raw || dev.luma.keyboard.engine.VietnameseSpelling.valid(it) } ?: raw }
     private fun updateEmoji() { emojiResults=(if(searching || query.isNotBlank()) repository?.search(searchText,preferences.recentEmoji,query) else repository?.group(group,preferences.recentEmoji))?.map { it.glyph } ?: emptyList() }
+    /** Touch state for `dumpsys` diagnostics: counts and flags only, never keys or text. */
+    internal fun touchDiagnostics()="presses=${presses.size} cursor=${presses.values.count {it.cursor}} gliding=${presses.values.count {it.gliding}} alternatives=${presses.values.count {it.alternatives.isNotEmpty()}} mode=$mode searching=$searching"
     private fun cancelTouches() { presses.values.forEach { it.job?.let(handler::removeCallbacks) };if(presses.values.any { it.cursor })onKey("CURSOR_END"); presses.clear();glideStroke.clear();invalidate() }
     override fun onAttachedToWindow(){super.onAttachedToWindow();rgbLight.refreshVisibility();ambient.refreshVisibility()}
     override fun onWindowVisibilityChanged(visibility: Int){super.onWindowVisibilityChanged(visibility);rgbLight.refreshVisibility();ambient.refreshVisibility();if(visibility==VISIBLE && (rgbLight.enabled || ambient.enabled))invalidate()}

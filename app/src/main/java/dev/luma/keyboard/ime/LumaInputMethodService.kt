@@ -46,8 +46,8 @@ class LumaInputMethodService : InputMethodService() {
     private var candidateKind=""
     private var generation=0L
     private var conversionRequest=0L
-    private var selectingPinyin=false
-    private val queuedKeys=ArrayDeque<String>()
+    /** Taps typed while Space's auto-correction or a pinyin pick is decided; see [PendingKeyGate]. */
+    private val keyGate=PendingKeyGate()
     private var glideDecoder: GlideDecoder?=null
     private var glideLanguage: InputLanguage?=null
     @Volatile private var nextKeyModel: NextKeyModel?=null
@@ -193,6 +193,19 @@ class LumaInputMethodService : InputMethodService() {
     override fun onWindowShown() { super.onWindowShown();updateUi() }
     override fun onWindowHidden() { captureAllowed=false;showLetters();super.onWindowHidden() }
     override fun onEvaluateFullscreenMode() = false
+    /**
+     * `adb shell dumpsys activity service dev.luma.keyboard/.ime.LumaInputMethodService`: why keys might be ignored.
+     * Flags and counts only: no typed text, composition content, clipboard or field contents.
+     */
+    override fun dump(fd: java.io.FileDescriptor?,writer: java.io.PrintWriter,args: Array<out String>?) {
+        writer.println("Luma ${dev.luma.keyboard.BuildConfig.VERSION_NAME}")
+        writer.println("keyGate holding=${keyGate.holding} queued=${keyGate.queued}")
+        writer.println("composition length=${session.compositionText.length} direct=${session.directWord} candidates=$candidateKind")
+        writer.println("session ${session.diagnostics}")
+        writer.println("panels translator=${translator!=null} voice=${voice?.showing==true} clipboard=$clipShowing ink=$inkShowing trackpad=${trackpad!=null}")
+        writer.println("keyboard visible=${keyboard?.isShown==true} ${keyboard?.touchDiagnostics().orEmpty()}")
+        writer.println("policy password=${session.policy.password} raw=${session.policy.raw} smart=${session.policy.smartTyping} glide=${preferences.glide} autocorrect=${preferences.options.autoCorrection}")
+    }
     override fun onUpdateSelection(oldSelStart: Int,oldSelEnd: Int,newSelStart: Int,newSelEnd: Int,candidatesStart: Int,candidatesEnd: Int) {
         super.onUpdateSelection(oldSelStart,oldSelEnd,newSelStart,newSelEnd,candidatesStart,candidatesEnd)
         if(newSelStart!=newSelEnd || newSelEnd!=learningCursor)learningContext.reset()
@@ -222,8 +235,10 @@ class LumaInputMethodService : InputMethodService() {
     }
     private fun processKey(key: String) {
         if(key !in listOf("SPACE","SHIFT") && !(key.length==1 && key[0].isLetter()) && !key.startsWith("CANDIDATE:"))learningContext.reset()
-        if(selectingPinyin) { if(queuedKeys.size<128)queuedKeys.addLast(key);return }
         val now=SystemClock.uptimeMillis()
+        // A stuck hold opens after its timeout: replay what was queued, then this key.
+        val overdue=keyGate.offer(key,now) ?: return
+        overdue.forEach(::processKey)
         if(key=="TRANSLATE"){openTranslation();return}
         if(key.startsWith("CANDIDATE:")) {
             val parts=key.split(':',limit=3);val index=parts.getOrNull(1)?.toIntOrNull() ?: return
@@ -297,13 +312,19 @@ class LumaInputMethodService : InputMethodService() {
         val correct=preferences.options.autoCorrection && session.policy.smartTyping && original.length>=4 && preferences.language.glideTag!=null
         if(shortcut==null && correct && adviceRaw!=original) {
             val token=conversionRequest;val field=generation;val language=preferences.language;val personal=matchingPersonal();val blocked=preferences.options.blockOffensive
-            selectingPinyin=true;adviceJob?.cancel()
-            scope.launch {
+            // If the correction is late, the Space still lands (uncorrected) before anything typed after it.
+            val hold=keyGate.hold(now){ if(session.compositionText==original)commitBoundary(original,null,now) };adviceJob?.cancel()
+            scope.launch { try {
                 val result=withContext(worker) { try { val jobContext=currentCoroutineContext();loadWords(language);wordAdvisor?.advise(original,personal,blocked){jobContext.ensureActive()} ?: WordAdvice(emptyList()) }catch(cancel: CancellationException){throw cancel}catch(_: Exception){WordAdvice(emptyList())} }
-                if(token!=conversionRequest || field!=generation || original!=session.compositionText)return@launch
-                val follow=queuedKeys.toList();queuedKeys.clear();selectingPinyin=false
+                if(!keyGate.owns(hold))return@launch // timed out or the field changed: already resolved
+                if(token!=conversionRequest || field!=generation || original!=session.compositionText) {
+                    // Superseded (e.g. a swipe-typed word right after Space): never leave later taps stuck.
+                    val follow=keyGate.release(hold);if(field==generation)follow.forEach(::handleKey)
+                    return@launch
+                }
+                val follow=keyGate.release(hold)
                 commitBoundary(original,result.correction,now);updateUi();requestAdvice();follow.forEach(::handleKey)
-            }
+            } finally { if(keyGate.release(hold).isNotEmpty())updateUi() } }
             return false
         }
         val replacement=shortcut ?: if(correct && adviceRaw==original)advice.correction else null
@@ -323,7 +344,7 @@ class LumaInputMethodService : InputMethodService() {
     }
     private fun scheduleAdvice() {
         adviceJob?.cancel()
-        if(translator!=null || selectingPinyin || voice?.showing==true || inkShowing || clipShowing)return
+        if(translator!=null || keyGate.holding || voice?.showing==true || inkShowing || clipShowing)return
         val o=preferences.options
         if(!session.policy.smartTyping || candidateKind=="glide")return
         if(session.compositionText.isEmpty() && !session.policy.noLearning && o.clipboardEnabled && o.clipboardSuggestions) {
@@ -420,7 +441,7 @@ class LumaInputMethodService : InputMethodService() {
         clearTouchPriors()
         adviceJob?.cancel();adviceJob=null
         conversionRequest++;conversionRaw.clear();pinyinCandidates=emptyList()
-        selectingPinyin=false;queuedKeys.clear()
+        keyGate.clear()
         candidates=emptyList();candidateKind="";keyboard?.setCandidates(emptyList())
     }
     private fun showLetters() {
@@ -669,17 +690,21 @@ class LumaInputMethodService : InputMethodService() {
         if(candidateKind!="pinyin")return
         val candidate=pinyinCandidates.getOrNull(index) ?: return
         val token=++conversionRequest;val field=generation;val raw=conversionRaw.toString()
-        selectingPinyin=true
-        scope.launch {
+        val hold=keyGate.hold(SystemClock.uptimeMillis())
+        scope.launch { try {
             val chosen=withContext(worker) { runCatching { pinyin?.choose(candidate.id) }.getOrNull() }
-            if(token!=conversionRequest || field!=generation || raw!=conversionRaw.toString())return@launch
-            val follow=queuedKeys.toList()
+            if(!keyGate.owns(hold))return@launch
+            if(token!=conversionRequest || field!=generation || raw!=conversionRaw.toString()) {
+                val follow=keyGate.release(hold);if(field==generation)follow.forEach(::handleKey)
+                return@launch
+            }
+            val follow=keyGate.release(hold)
             if(chosen!=null && chosen.first.isNotEmpty())session.offerWord(chosen.first)
             session.finish();clearConversion()
             if(chosen!=null && chosen.second.isNotEmpty()) { conversionRaw.append(chosen.second);refreshConversion() }
             updateUi()
             follow.forEach(::handleKey)
-        }
+        } finally { keyGate.release(hold) } }
     }
     private fun updateUi() {
         val tick=ImePerformance.beginKey()
