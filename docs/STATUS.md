@@ -1,5 +1,5 @@
-# Luma 0.6.12/code27 — 4 nền động mới + sửa kẹt phím (chưa phát hành)
-Ngày 2026-12-16. Repo C:\DU AN CODE\LumaKeyboard. Bản công khai vẫn v0.6.11 (main 1b0dffb). Thay đổi 0.6.12 đã commit main, chưa push/phát hành.
+# Luma 0.6.12/code27 — 4 nền động mới + sửa kẹt phím, đã phát hành
+Ngày 2026-12-16. Repo C:\DU AN CODE\LumaKeyboard. Đã push main (71ff1ca); GitHub Release v0.6.12 là Latest (tag tại 71ff1ca), kèm APK + .sha256, tải lại xác minh SHA khớp trước khi công khai: https://github.com/daitn02/luma-keyboard/releases/tag/v0.6.12 . Giữ v0.6.11/v0.6.10.
 
 ## Đã làm
 - Nền dưới phím thêm: Hoa anh đào, Tuyết rơi, Bầu trời sao, Bong bóng (tổng 9 kiểu). AmbientField pool hạt chung + sao băng + vỡ bóng; AmbientLayer vẽ. Chi tiết docs/systems/rgb-lighting.md.

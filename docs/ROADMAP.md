@@ -219,6 +219,8 @@ Người dùng quen iPhone: vuốt "bóng" = b·o·n·g·s (lướt qua cả ph�
 
 - [x] Tối ưu 4 nền mới (user hỏi độ mượt): cánh hoa vẽ sẵn 4 bitmap 64px (trước/sau × sáng/tối, chuyển màu gốc→ngọn), mỗi khung chỉ drawBitmap xoay/co thay vì raster lại Path ~90 lần; sao: quầng chỉ cho sao sáng, dải ngân hà 9→5 sprite. OPPO trước→sau, khung p95 rảnh: hoa 14.7→11.7ms, sao 14.4→13.3, bóng 13.4→12.8, tuyết 13.0→13.3; gõ 26–30 phím/s max: sao 16.2→14.7 (janky 2→1), hoa 12.1→13.2, tuyết 12.0→12.3, bóng 14.7→12.5; tắt hiệu ứng max 12.8. Tất cả 30 FPS.
 
+- [x] Theo yêu cầu user: audit nguồn sạch, push main 71ff1ca, Release v0.6.12 kèm APK/.sha256, tải lại SHA khớp rồi đặt Latest; giữ release cũ. Redmi chưa cài 0.6.12.
+
 ## Lỗi TikTok: nút xóa/cách không ăn, vào lại ô thì hết (user báo 2026-12-16)
 - [x] Lỗi thật tìm được: Space khi bật tự sửa lỗi giữ các phím sau trong hàng đợi chờ gợi ý; nếu bị thay thế (vuốt từ ngay sau đó tăng conversionRequest) hàm thoát sớm không gỡ cờ → mọi phím chạm bị nuốt tới khi vào lại ô (chỉ vuốt còn gõ được). Cùng lỗi ở chọn pinyin. Sửa: ime/PendingKeyGate (token chủ sở hữu, luôn nhả, quá 1.5 s tự mở và commit Space không sửa trước các phím chờ). 7 test PendingKeyGateTest. Chưa tái hiện được qua adb (cửa sổ thời gian hẹp).
 - [x] Chẩn đoán an toàn: `adb shell dumpsys activity service dev.luma.keyboard/.ime.LumaInputMethodService` in cờ/số đếm (gate, phiên gõ, direct/directBlocked, panel, số chạm đang giữ, policy) — không nội dung gõ.
